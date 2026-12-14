@@ -41,8 +41,7 @@ object AniResolver {
         host.ensureLoaded()
         val gate = Semaphore(6)
         val all = host.sources()
-        val live = all.filterNot { SourceHealth.isSkippable(keyOf(it)) }.ifEmpty { all }
-        live.sortedWith(
+        all.sortedWith(
             compareByDescending<AniSourceRef> { minOf(SourceHealth.record(keyOf(it)).plays, 5) }
                 .thenBy { SourceHealth.record(keyOf(it)).avgMs.takeIf { ms -> ms > 0 } ?: Long.MAX_VALUE }
         ).forEach { ref ->

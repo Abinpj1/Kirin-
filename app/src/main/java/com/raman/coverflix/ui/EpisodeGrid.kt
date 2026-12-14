@@ -74,7 +74,7 @@ fun SeriesEpisodeRow(e: Episode, fallbackArt: String?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     val upcoming = e.airDate?.let { d -> runCatching { LocalDate.parse(d).isAfter(LocalDate.now()) }.getOrDefault(false) } == true
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(cs.surfaceContainer.copy(alpha = 0.6f))
+        Modifier.fillMaxWidth().clip(shape).background(cs.surfaceContainerHigh.copy(alpha = 0.48f))
             .border(0.75.dp, CardBorderColor.copy(alpha = 0.08f), shape)
             .bounceClick(Haptic.CLICK, onClick).padding(12.dp)
     ) {

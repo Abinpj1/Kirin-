@@ -2,6 +2,8 @@
 
 package com.raman.coverflix.ui
 
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -132,8 +134,13 @@ fun HeroFeed(
     val pullVisible by remember { derivedStateOf { stretch.stretchPx > 8f } }
 
     Box(Modifier.fillMaxSize()) {
+        val spinnerShown = refreshing || pullVisible
+        val glassHaze = dev.chrisbanes.haze.rememberHazeState()
+        val canBlur = android.os.Build.VERSION.SDK_INT >= 31 && !FlixLayout.isTv
         LazyColumn(
-            Modifier.fillMaxSize().nestedScroll(stretch.nestedScrollConnection),
+            Modifier.fillMaxSize().nestedScroll(stretch.nestedScrollConnection)
+                // Recorded for blurring only while the spinner is on screen, so normal scrolling costs nothing extra.
+                .then(if (canBlur && spinnerShown) Modifier.hazeSource(glassHaze) else Modifier),
             state = listState, contentPadding = PaddingValues(bottom = (if (FlixLayout.isTv) 56.dp else 150.dp) + LocalMiniInset.current)
         ) {
             item(key = "hero") { hero(heroHeight, stretch, scrollOffset) }
@@ -147,20 +154,30 @@ fun HeroFeed(
         ) { topActions(barProgress) }
 
         // Appears as you overpull (grows with the stretch) and spins while the feed refreshes.
-        if (refreshing || pullVisible) {
+        if (spinnerShown) {
             androidx.compose.foundation.layout.Box(
-                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp).size(40.dp)
+                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp).size(48.dp)
                     .graphicsLayer {
                         val s = if (refreshing) 1f else (0.5f + 0.5f * (stretch.stretchPx / refreshPx)).coerceIn(0f, 1f)
                         scaleX = s; scaleY = s
                         alpha = if (refreshing) 1f else (stretch.stretchPx / refreshPx).coerceIn(0f, 1f)
                     }
-                    .clip(androidx.compose.foundation.shape.CircleShape).background(cs.surfaceContainerHigh)
-                    .border(0.75.dp, CardBorderColor, androidx.compose.foundation.shape.CircleShape),
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .then(
+                        if (canBlur) Modifier.hazeEffect(
+                            glassHaze,
+                            dev.chrisbanes.haze.HazeStyle(
+                                backgroundColor = cs.background,
+                                tints = listOf(dev.chrisbanes.haze.HazeTint(cs.surfaceContainerHigh.copy(alpha = 0.42f))),
+                                blurRadius = 24.dp, noiseFactor = 0.02f
+                            )
+                        ) else Modifier.background(cs.surfaceContainerHigh.copy(alpha = 0.72f))
+                    )
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), androidx.compose.foundation.shape.CircleShape),
                 Alignment.Center
             ) {
                 FlixSpinner(
-                    Modifier.size(22.dp), color = cs.primary, strokeWidth = 2.5.dp,
+                    Modifier.size(24.dp), color = cs.primary, strokeWidth = 2.5.dp,
                     progress = if (refreshing) null else (stretch.stretchPx / refreshPx).coerceIn(0f, 1f)
                 )
             }
@@ -178,6 +195,8 @@ fun HomeScreen(
     BackHandler(enabled = searching) { searching = false }
     LaunchedEffect(data.tmdbKey, data.addons.size) { data.loadHome() }
     val hero = data.heroItems
+    val continuingMovies = continueItems(data, ContinueScope.MOVIES)
+    val continuingSeries = continueItems(data, ContinueScope.SERIES)
     val pager = rememberPagerState(pageCount = { hero.size })
     val visible = data.rowOrder.filter { data.rowStyles[it] != RowStyle.HERO && data.rows[it]?.isNotEmpty() == true }
 
@@ -191,7 +210,8 @@ fun HomeScreen(
         },
         hero = { h, stretch, off -> HeroPager(hero, h, stretch, off, pager, data, onOpen) }
     ) {
-        if (data.progress.isNotEmpty()) item { ContinueRow(data, onResume) }
+        if (continuingMovies.isNotEmpty()) item(key = "continue-movies") { ContinueRow(continuingMovies, data, ContinueScope.MOVIES, onResume) }
+        if (continuingSeries.isNotEmpty()) item(key = "continue-series") { ContinueRow(continuingSeries, data, ContinueScope.SERIES, onResume) }
         if (data.languageCollections.isNotEmpty()) item(key = "langChips") {
             val langs = data.languageCollections
             BrowseChips("Browse by language", langs.map { it.title }) { onCollection(langs[it]) }
@@ -378,26 +398,6 @@ fun FlixTopBar(
                 },
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
             ) { actions() }
-        }
-    }
-}
-
-@Composable
-private fun ContinueRow(data: AppData, onOpen: (Title) -> Unit) {
-    Column(Modifier.padding(top = FlixDims.sectionGap)) {
-        SectionHeaderRow("Continue watching")
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = FlixDims.screenPad),
-            horizontalArrangement = Arrangement.spacedBy(FlixDims.cardGap)
-        ) {
-            items(data.progress.toList().distinctBy { it.id }, key = { it.id }) { p ->
-                val left = ((p.dur - p.pos) / 60_000).toInt().coerceAtLeast(1)
-                LandscapeCard(
-                    p.title, { onOpen(p.title) }, progress = p.fraction,
-                    caption = "${p.label.ifBlank { kindLabel(p.title.kind) }} • ${left}m left",
-                    onLongClick = { data.removeProgress(p) }
-                )
-            }
         }
     }
 }

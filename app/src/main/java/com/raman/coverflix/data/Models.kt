@@ -68,7 +68,33 @@ data class Title(
     }
 }
 
-data class CastMember(val name: String, val photo: String? = null, val role: String = "")
+/** [id] is the TMDB person id when known (blank for addon-supplied cast: the person page then looks the name up). */
+data class CastMember(val name: String, val photo: String? = null, val role: String = "", val id: String = "") {
+    val ref: PersonRef get() = if (id.isNotBlank()) PersonRef(PersonRef.TMDB, id, name, photo) else PersonRef(PersonRef.TMDB_NAME, "", name, photo)
+}
+
+/** Someone with a page in the app: a TMDB person (actor, director…) or an AniList staff member (voice actor, director…). */
+data class PersonRef(val source: String, val id: String, val name: String, val photo: String? = null) {
+    companion object { const val TMDB = "tmdb"; const val TMDB_NAME = "tmdb-name"; const val ANILIST = "anilist" }
+}
+
+/** An anime character with the voice actors AniList lists for them (Japanese and English). */
+data class AnimeCharacter(
+    val id: String, val name: String, val image: String?, val role: String,
+    val voiceJa: PersonRef? = null, val voiceEn: PersonRef? = null
+)
+
+data class AnimeCredits(val characters: List<AnimeCharacter> = emptyList(), val directors: List<PersonRef> = emptyList())
+
+/** One title on a person's page; [note] is the character played / voiced or the job done. */
+data class PersonCredit(val title: Title, val note: String = "")
+
+data class PersonPage(
+    val name: String, val photo: String?, val subtitle: String, val bio: String,
+    val facts: List<Pair<String, String>>,
+    /** Section title → credits, e.g. "Acting", "Directing", "Voice roles". */
+    val sections: List<Pair<String, List<PersonCredit>>>
+)
 
 data class Provider(val name: String, val url: String?)
 
@@ -78,6 +104,9 @@ data class Detail(
     val trailerUrl: String? = null,
     val providers: List<Provider> = emptyList(),
     val cast: List<CastMember> = emptyList(),
+    /** Directors (movies) or creators (series), shown under the Download button. */
+    val directors: List<CastMember> = emptyList(),
+    val directorLabel: String = "Directed by",
     val runtime: String = "",
     val imdbId: String? = null,
     val seasonCount: Int = 0,

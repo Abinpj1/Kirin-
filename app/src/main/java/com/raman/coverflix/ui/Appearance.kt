@@ -55,9 +55,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val AccentOptions: List<Color> = ThemePresets.map { it.seed } + listOf(
-    Color(0xFFFF6B5E), Color(0xFF38BDF8), Color(0xFFA3E635), Color(0xFFFF8C3B)
-)
+private val AccentOptions: List<Color> = ThemePresets.map { it.seed }
 
 /** Full-screen Appearance page: accent colour, cards & content and typography. (Theme mode, Material You and motion settings were removed.) */
 @Composable
@@ -94,6 +92,19 @@ fun AppearanceScreen(onBack: () -> Unit) {
                             (FlixLayout.detected?.let { " This device looks like a TV (${it.label})." } ?: "")
                     )
                     LayoutModeChips(Modifier.padding(horizontal = 16.dp))
+                }
+            }
+        }
+
+        item {
+            SettingsCard("Theme") {
+                Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                    RowHeader(Ti.Moon, "Dark mode", "Dark: soft graphite. AMOLED: pure black, saves power on OLED screens.")
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(ThemeChoice.DARK, ThemeChoice.AMOLED).forEach { c ->
+                            FlixChip(if (c == ThemeChoice.DARK) "Dark" else "AMOLED Dark", ui.themeChoice == c, { ui.updateThemeChoice(c) }, Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }

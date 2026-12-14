@@ -84,6 +84,14 @@ fun CoverFlixTheme(content: @Composable () -> Unit) {
     )
 }
 
+/** White status / navigation bar icons. */
+fun keepBarIconsLight(window: android.view.Window) {
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = false
+        isAppearanceLightNavigationBars = false
+    }
+}
+
 private fun Context.findHostWindow(): android.view.Window? {
     var c: Context? = this
     while (c is android.content.ContextWrapper) {

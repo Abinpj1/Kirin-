@@ -215,7 +215,7 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
                 "Playback",
                 listOf(
                     SettingItem(Ti.Adjustments, "Player", "Controls, gestures, buttons, episodes") { onPage("player") },
-                    SettingItem(Ti.Captions, "Subtitles", "Font, colour, background and position") { onPage("subtitles") },
+                    SettingItem(Ti.Captions, "Subtitles", "Fonts, outline, shadow, spacing and position") { onPage("subtitles") },
                     SettingItem(Ti.Bolt, "Streaming", "Auto-resolve, quality and source health") { onPage("streaming") }
                 ),
                 top = 24.dp, horizontal = 0.dp
@@ -254,7 +254,7 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
             SettingsGroup(
                 "Manga",
                 listOf(
-                    SettingItem(Ti.LuBook, "Manga sources", "Browse, pin and configure installed sources") { onPage("manga_sources") },
+                    SettingItem(Ti.Book, "Manga sources", "Browse, pin and configure installed sources") { onPage("manga_sources") },
                     SettingItem(Ti.Puzzle, "Manga extensions", "Repositories, install and update") { onPage("manga_extensions") },
                     SettingItem(Ti.Adjustments, "Manga settings", "Reader, library, downloads and backup") { onPage("manga") }
                 ),

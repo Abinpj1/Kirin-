@@ -1,13 +1,16 @@
 package com.raman.coverflix.ui
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.activity.compose.BackHandler
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
@@ -106,6 +109,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raman.coverflix.data.AppData
+import com.raman.coverflix.data.PersonRef
 import com.raman.coverflix.data.PlayCtx
 import com.raman.coverflix.data.PlaybackSession
 import com.raman.coverflix.data.Prefs
@@ -119,10 +123,14 @@ sealed interface Route {
     data class Collection(val c: MediaCollection) : Route
     data class Manga(val screen: MangaRoute) : Route
     data class Schedule(val unused: Boolean = true) : Route
+    data class Person(val ref: PersonRef) : Route
 }
 
 /** False while a screen is covered by another one (or a tab is hidden): autoplaying carousels and trailers pause. */
 val LocalRouteActive = compositionLocalOf { true }
+
+/** False while a page is still animating in: it holds back heavy work until the motion has finished. */
+val LocalNavSettled = compositionLocalOf { true }
 
 /** Sign-in redirects (coverflix://anilist, coverflix://mal) arrive here from MainActivity. */
 object AuthRedirect {
@@ -161,7 +169,7 @@ private class NavEntry(val route: Route, val tab: Int, shown: Boolean = false) {
 
 private data class Tab(val label: String, val icon: ImageVector?, val iconSolid: ImageVector?, val isProfile: Boolean = false)
 
-/** One Lucide icon family for every destination (24dp, same stroke weight). */
+/** One Tabler icon family for every destination (24dp, same stroke weight). */
 private val tabs = listOf(
     Tab("Movies", Ti.LuClapperboard, Ti.LuClapperboardFilled),
     Tab("Anime", Ti.LuSparkles, Ti.LuSparklesFilled),
@@ -174,6 +182,7 @@ private val tabs = listOf(
 fun CoverFlixApp() {
     val ctx = LocalContext.current
     val data = remember { AppData(Prefs(ctx.applicationContext)) }
+    remember { DownloadFolder.init(ctx) }
     val haze = rememberHazeState()
     // Process still alive (app was only in the background): come back exactly as it was left.
     val live = remember { LiveState.take().takeIf { data.onboarded } }
@@ -252,7 +261,7 @@ fun CoverFlixApp() {
     var exitArmed by remember { mutableStateOf(false) }
     val atRoot = top == null && !picking && !onboarding && !booting && (watch == null || watch?.mode == WatchMode.MINI)
     // First start (or first start after this update): ask Mobile or TV once the boot animation is done.
-    val askLayout = !booting && !FlixLayout.chosen
+    val askLayout = !booting && !onboarding && !FlixLayout.chosen
     val tv = FlixLayout.isTv
     LaunchedEffect(exitArmed) { if (exitArmed) { delay(2_000); exitArmed = false } }
     BackHandler(enabled = atRoot) {
@@ -363,8 +372,10 @@ fun CoverFlixApp() {
                             is Route.Detail -> DetailScreen(
                                 r.title, data, onBack = { pop() }, onOpen = open, autoResume = r.resume,
                                 onPlay = { url, name, pc -> play(url, name, pc) },
-                                onSources = { goProfile("sources") }
+                                onSources = { goProfile("sources") },
+                                onPerson = { push(Route.Person(it)) }
                             )
+                            is Route.Person -> TabTheme(e.tab) { PersonScreen(r.ref, data, onBack = { pop() }, onOpen = open) }
                             is Route.Collection -> TabTheme(e.tab) { CollectionScreen(r.c, data, onBack = { pop() }, onOpen = open) }
                             is Route.Manga -> TabTheme(2) {
                                 val openManga = { next: MangaRoute ->
@@ -386,7 +397,7 @@ fun CoverFlixApp() {
             }
             // Bottom nav is covered by detail screens; on the tabs the mini bar sits just above it.
             val miniBottom by animateDpAsState(
-                if (top != null) 0.dp else if (tv) 24.dp else if (barHidden) 76.dp else 100.dp, spring(dampingRatio = 1f, stiffness = 400f), label = "miniBottom"
+                if (top != null) 0.dp else if (tv) 24.dp else if (barHidden) 80.dp else 108.dp, spring(dampingRatio = 1f, stiffness = 400f), label = "miniBottom"
             )
             watch?.let { s ->
                 key(s) {
@@ -404,7 +415,7 @@ fun CoverFlixApp() {
                 val pill = RoundedCornerShape(50)
                 Text(
                     "Press back again to exit",
-                    Modifier.navigationBarsPadding().padding(bottom = if (tv) 40.dp else if (watch != null) 176.dp else 112.dp)
+                    Modifier.navigationBarsPadding().padding(bottom = if (tv) 40.dp else if (watch != null) 184.dp else 120.dp)
                         .shadow(10.dp, pill).clip(pill).background(Color(0xE6111113)).border(0.5.dp, Color.White.copy(alpha = 0.12f), pill)
                         .padding(horizontal = 20.dp, vertical = 11.dp),
                     color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold
@@ -414,12 +425,13 @@ fun CoverFlixApp() {
             data.trackTarget?.let { t ->
                 TrackDialog(data, t, onClose = { data.trackTarget = null }, onConnect = { goProfile("accounts") })
             }
-            if (onboarding && !LangPrefs.chosen) LanguageSelectScreen()
-            else if (onboarding) OnboardingScreen(data) { data.completeOnboarding(); onboarding = false; picking = false }
+            if (onboarding) OnboardingScreen(data) { data.completeOnboarding(); onboarding = false; picking = false }
             else if (picking) WhoIsWatching(data) { picking = false }
             if (booting) ReikaiBootSplash { booting = false }
             if (!booting && !picking && !onboarding && !askLayout) pendingUpdate?.let { ReikaiUpdateDialog(it) { pendingUpdate = null } }
             if (askLayout) LayoutPickerDialog(onDone = { })
+            // One question at a time: the folder is asked after the layout, the tutorial and the profile picker.
+            else if (!booting && !picking && !onboarding && !DownloadFolder.asked) DownloadFolderDialog()
         }
     }
 }
@@ -432,22 +444,37 @@ private fun NavLayer(
 ) {
     val hiddenNow = androidx.compose.runtime.rememberUpdatedState(hidden)
     val covered by remember { derivedStateOf { hiddenNow.value() } }
+    var settled by remember { mutableStateOf(e.p.value >= 1f) }
     LaunchedEffect(e.closing) {
-        val spec: AnimationSpec<Float> = spring(0.9f, if (e.closing) 600f else 450f)
-        if (e.closing) { e.p.animateTo(0f, spec); onRemove() } else e.p.animateTo(1f, spec)
+        if (e.closing) {
+            e.p.animateTo(0f, tween(260, easing = FlixMotion.Exit))
+            onRemove()
+        } else if (e.p.value < 1f) {
+            // Let the new page compose, measure and draw once before the clock starts. Otherwise that slow first frame
+            // is counted as animation time: the card opens a little, freezes, then jumps to full size.
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
+            e.p.animateTo(1f, tween(380, easing = FlixMotion.Enter))
+            settled = true
+        }
     }
+    val origin = remember { androidx.compose.ui.graphics.TransformOrigin(TapOrigin.x, TapOrigin.y) }
     Box(
         Modifier.fillMaxSize()
             .graphicsLayer {
                 val v = e.p.value
-                translationX = (1f - v) * size.width * 0.14f
-                alpha = if (covered) 0f else v
-                compositingStrategy = CompositingStrategy.ModulateAlpha
+                transformOrigin = origin
+                scaleX = 0.90f + 0.10f * v; scaleY = scaleX
+                clip = v < 0.999f
+                shape = RoundedCornerShape(32.dp * (1f - v).coerceIn(0f, 1f))
+                // Solid within the first third, and faded as ONE layer: fading each child separately let the tabs show
+                // through the artwork and gradients, which looked like flicker. The tiny floor keeps the warm-up frames drawn.
+                alpha = if (covered) 0f else (v / 0.35f).coerceIn(if (e.closing) 0f else 0.01f, 1f)
             }
             .background(bg)
             .tvLayer(active)
     ) {
-        CompositionLocalProvider(LocalRouteActive provides active) { content() }
+        CompositionLocalProvider(LocalRouteActive provides active, LocalNavSettled provides settled) { content() }
     }
 }
 
@@ -545,22 +572,22 @@ private fun FlixBottomBar(selected: Int, onSelect: (Int) -> Unit, profile: com.r
     val accent by animateColorAsState(cs.primary, tween(250, easing = FlixMotion.Standard), label = "navAccent")
     val shape = RoundedCornerShape(FlixDims.navRadius)
     val blur = android.os.Build.VERSION.SDK_INT >= 31
-    val graphite = Color(0xFF111113)
+    val graphite = cs.surfaceContainer
     val idle = Color.White.copy(alpha = 0.50f)
     // Scroll down: the bar shrinks to a slim icon-only capsule; scroll up (or switch tab): it grows back.
     val cRaw by animateFloatAsState(if (collapsed) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f), label = "navCollapse")
     val c = cRaw.coerceIn(0f, 1f) // spring overshoot would give negative sizes / fractions > 1 and crash
-    val barHeight = FlixDims.navHeight - (FlixDims.navHeight - 56.dp) * c
+    val barHeight = FlixDims.navHeight - (FlixDims.navHeight - 54.dp) * c
     val widthFraction = 1f - 0.36f * c
     val glass = HazeStyle(
         backgroundColor = graphite,
-        tints = listOf(HazeTint(graphite.copy(alpha = 0.66f))),
+        tints = listOf(HazeTint(graphite.copy(alpha = 0.78f))),
         blurRadius = 24.dp, noiseFactor = 0.02f
     )
 
     Box(
         modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(horizontal = FlixDims.navSidePad, vertical = FlixDims.cardGap),
+            .padding(horizontal = 19.dp, vertical = 6.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         BoxWithConstraints(
@@ -568,26 +595,42 @@ private fun FlixBottomBar(selected: Int, onSelect: (Int) -> Unit, profile: com.r
                 .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
                 .clip(shape)
                 .then(if (haze != null && blur) Modifier.hazeEffect(haze, glass) else Modifier)
-                .background(graphite.copy(alpha = if (blur && haze != null) 0.30f else 0.94f))
+                .background(graphite.copy(alpha = if (blur && haze != null) 0f else 0.97f))
                 .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
         ) {
-            val inset = 8.dp - 3.dp * c
+            val inset = 5.dp
             val slot = (maxWidth - inset * 2) / tabs.size
-            // The indicator is one capsule that glides between slots (~250 ms, critically damped: no wobble).
-            // Animate only the (unitless) slot index; the pixel offset is derived each frame from the current width,
-            // so resizing the bar never restarts a spring and the pill can't wobble while it shrinks.
-            val idx by animateFloatAsState(selected.toFloat(), tween(260, easing = FlixMotion.Standard), label = "navPill")
+            // BitChord-style indicator: one spring, stretching along its travel while it still has ground to cover.
+            var drag by remember { mutableFloatStateOf(0f) }
+            val target = selected + drag
+            val idx by animateFloatAsState(target, spring(dampingRatio = 0.72f, stiffness = 320f), label = "navPill")
+            val lag = kotlin.math.abs(target - idx).coerceIn(0f, 1f)
+            val current by androidx.compose.runtime.rememberUpdatedState(selected)
+            val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
+            val slotPx by androidx.compose.runtime.rememberUpdatedState(with(androidx.compose.ui.platform.LocalDensity.current) { slot.toPx() })
             Box(
                 Modifier.offset { IntOffset((inset + slot * idx).roundToPx(), 0) }.width(slot).fillMaxHeight()
-                    .padding(vertical = inset, horizontal = 2.dp)
+                    .padding(vertical = inset)
+                    .graphicsLayer { scaleX = 1f + lag * 0.16f; scaleY = 1f - lag * 0.08f }
                     .clip(RoundedCornerShape(50))
-                    .background(accent.copy(alpha = 0.18f))
+                    .background(accent.copy(alpha = 0.14f))
             )
-            Row(Modifier.fillMaxSize().padding(horizontal = inset)) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = inset).pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragCancel = { drag = 0f },
+                        onDragEnd = {
+                            val to = kotlin.math.round(current + drag).toInt().coerceIn(0, tabs.lastIndex)
+                            drag = 0f
+                            if (to != current) select(to)
+                        }
+                    ) { _, dx -> drag = (drag + dx / slotPx).coerceIn(-current.toFloat(), (tabs.lastIndex - current).toFloat()) }
+                }
+            ) {
                 tabs.forEachIndexed { i, tab ->
                     val sel = i == selected
                     val iconTint by animateColorAsState(if (sel) accent else idle, tween(250, easing = FlixMotion.Standard), label = "navIcon")
-                    val labelTint by animateColorAsState(if (sel) Color.White.copy(alpha = 0.96f) else idle, tween(250, easing = FlixMotion.Standard), label = "navLabel")
+                    val labelTint by animateColorAsState(if (sel) accent else idle, tween(250, easing = FlixMotion.Standard), label = "navLabel")
                     val lift by animateFloatAsState(if (sel) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "navLift")
                     Column(
                         Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
@@ -615,7 +658,7 @@ private fun FlixBottomBar(selected: Int, onSelect: (Int) -> Unit, profile: com.r
                         }
                         // label folds away with the collapse (height + fade), leaving the icon centred
                         Box(
-                            Modifier.padding(top = 5.dp * (1f - c)).height(16.dp * (1f - c)).graphicsLayer { alpha = 1f - c }
+                            Modifier.padding(top = 3.dp * (1f - c)).height(16.dp * (1f - c)).graphicsLayer { alpha = 1f - c }
                                 .clip(RoundedCornerShape(0.dp)),
                             Alignment.TopCenter
                         ) {

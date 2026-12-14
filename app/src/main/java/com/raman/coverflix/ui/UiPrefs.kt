@@ -66,10 +66,10 @@ object FlixUiPrefs {
         if (sp != null) return
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         sp = p
-        themeChoice = ThemeChoice.AMOLED // fixed: the app is always dark on pure black
+        themeChoice = ThemeChoice.fromName(p.getString("theme_mode", null)) // AMOLED until the viewer picks Dark
         systemAmoled = p.getBoolean("system_amoled", false)
         dynamicColor = false // Material You was removed: the accent colour is the only colour setting
-        seedArgb = p.getInt("seed", DefaultSeedColor.toArgb()).let { if (it == 0xFFFF5C57.toInt() || it == 0xFFFF555B.toInt()) DefaultSeedColor.toArgb() else it }
+        seedArgb = p.getInt("seed", DefaultSeedColor.toArgb()).let { if (intArrayOf(0xFFFF5C57.toInt(), 0xFFFF555B.toInt(), 0xFF0B6BCB.toInt(), 0xFF00897B.toInt(), 0xFF2E7D32.toInt(), 0xFFF2A900.toInt(), 0xFFE8590C.toInt(), 0xFFC2185B.toInt(), 0xFF5C6F7B.toInt(), 0xFFFF6B5E.toInt(), 0xFFA3E635.toInt(), 0xFFFF8C3B.toInt()).contains(it)) DefaultSeedColor.toArgb() else it }
         appFont = if (p.getBoolean("font_cfs_migrated", false)) AppFont.fromName(p.getString("app_font", null))
         else AppFont.COVERFLIX_SANS.also { p.edit().putBoolean("font_cfs_migrated", true).putString("app_font", it.name).apply() }
         fontScale = p.getFloat("font_scale", 1f).coerceIn(0.8f, 1.3f)
@@ -87,7 +87,8 @@ object FlixUiPrefs {
     private fun edit(block: SharedPreferences.Editor.() -> Unit) { sp?.edit()?.apply(block)?.apply() }
 
     fun updateSystemAmoled(v: Boolean) { systemAmoled = v; edit { putBoolean("system_amoled", v) } }
-        fun setAccent(c: Color) {
+    fun updateThemeChoice(v: ThemeChoice) { themeChoice = v; edit { putString("theme_mode", v.name) } }
+    fun setAccent(c: Color) {
         seedArgb = c.toArgb()
         edit { putInt("seed", c.toArgb()) }
     }
@@ -115,6 +116,10 @@ object FlixUiPrefs {
 object FlixMotion {
     const val isSmooth: Boolean = true
     val Standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    /** Page open: quick start, long soft landing. */
+    val Enter = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    /** Page close. */
+    val Exit = CubicBezierEasing(0.3f, 0f, 0.2f, 1f)
     fun ms(smooth: Int): Int = smooth
     fun <T> tweenFor(smoothMs: Int = 300): TweenSpec<T> = tween(ms(smoothMs), easing = Standard)
 }

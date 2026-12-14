@@ -1,5 +1,10 @@
 package com.raman.coverflix.ui
 
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -202,19 +207,23 @@ internal fun EpisodeBrowser(
                         val tapView = androidx.compose.ui.platform.LocalView.current
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(if (now) cs.primary.copy(alpha = 0.18f) else PlTile)
+                                .background(if (now) cs.primary.copy(alpha = 0.16f) else PlTile)
+                                .border(1.5.dp, if (now) cs.primary else Color.Transparent, RoundedCornerShape(14.dp))
                                 .clickable { FlixHaptics.perform(tapView, if (now) Haptic.TICK else Haptic.CLICK); if (now) onClose() else onPlay(e) }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (e.still != null) AsyncImage(
-                                e.still, null, Modifier.width(96.dp).height(54.dp).clip(RoundedCornerShape(10.dp)),
-                                contentScale = ContentScale.Crop
-                            )
+                            if (e.still != null || now) Box(Modifier.width(96.dp).height(54.dp).clip(RoundedCornerShape(10.dp)), Alignment.Center) {
+                                if (e.still != null) AsyncImage(e.still, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                if (now) {
+                                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)))
+                                    NowPlayingBars(cs.primary)
+                                }
+                            }
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                Text(if (now) "${e.code}  •  Now playing" else e.code, color = if (now) cs.primary else PlSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(if (now) "${e.code}  •  NOW PLAYING" else e.code, color = if (now) cs.primary else PlSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 Text(e.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            Icon(Ti.Play, null, Modifier.height(18.dp).width(18.dp), tint = if (now) cs.primary else Color.White)
+                            if (!now) Icon(Ti.Play, null, Modifier.height(18.dp).width(18.dp), tint = Color.White)
                         }
                     }
                     item { Box(Modifier.height(12.dp)) }
@@ -222,5 +231,17 @@ internal fun EpisodeBrowser(
             }
         }
     }
+    }
+}
+
+/** Three bouncing bars marking the episode that is playing. */
+@Composable
+internal fun NowPlayingBars(color: Color, modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "eq")
+    Row(modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        listOf(420, 580, 350).forEach { ms ->
+            val h by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms), RepeatMode.Reverse), label = "bar")
+            Box(Modifier.width(4.dp).fillMaxHeight(h).clip(RoundedCornerShape(2.dp)).background(color))
+        }
     }
 }

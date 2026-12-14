@@ -156,5 +156,6 @@ object MangaDownloads {
             }.awaitAll()
         }
         withContext(Dispatchers.IO) { File(dir, ".done").writeText(id(m.key, chapter.url)) }
+        com.raman.coverflix.ui.DownloadExport.chapter(c, m.title, chapter.name, dir)
     }
 }

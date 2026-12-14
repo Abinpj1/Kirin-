@@ -28,6 +28,18 @@ object NuvioResolver {
         val base = videoId.substringBefore(':')
         val tv = q.kind != "movie"
         if (base.isNotEmpty() && base.all { it.isDigit() }) return base
+        // No TMDB key needed for IMDb ids: Cinemeta's metadata carries the TMDB id.
+        if (base.startsWith("tt")) {
+            val type = if (tv) "series" else "movie"
+            try {
+                JSONObject(Http.get("${Addons.CINEMETA}/meta/$type/$base.json"))
+                    .optJSONObject("meta")?.optInt("moviedb_id")?.takeIf { it > 0 }?.let { return it.toString() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+        if (key.isBlank()) return null
         try {
             if (base.startsWith("tt")) {
                 val o = JSONObject(Http.get("https://api.themoviedb.org/3/find/$base?api_key=$key&external_source=imdb_id"))
@@ -47,12 +59,11 @@ object NuvioResolver {
 
     fun streams(ctx: Context, host: NuvioHost, tmdbKey: String, videoId: String, q: CsQuery): Flow<List<Stream>> = channelFlow {
         val mediaType = if (q.kind == "movie") "movie" else "tv"
-        val wanted = host.installed().filter { it.types.isEmpty() || mediaType in it.types }
+        val wanted = host.installed().filter { it.types.isEmpty() || mediaType in it.types || (mediaType == "tv" && "series" in it.types) }
         if (wanted.isEmpty()) return@channelFlow
         val id = tmdbId(tmdbKey, videoId, q) ?: return@channelFlow
         val gate = Semaphore(4)
-        val live = wanted.filterNot { SourceHealth.isSkippable(keyOf(it)) }.ifEmpty { wanted }
-        live.forEach { inst ->
+        wanted.forEach { inst ->
             launch {
                 gate.withPermit {
                     val t0 = SystemClock.elapsedRealtime()

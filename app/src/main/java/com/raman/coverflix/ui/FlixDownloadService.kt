@@ -17,7 +17,7 @@ class FlixDownloadService : DownloadService(41, 1000L, "downloads", R.string.dow
         val active = downloads.filter { it.state == Download.STATE_DOWNLOADING }
         val percent = active.map { it.percentDownloaded }.filter { it >= 0 }.average()
         return Notification.Builder(this, "downloads")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(com.raman.coverflix.R.drawable.ic_stat_download)
             .setContentTitle(if (active.size > 1) "Downloading ${active.size} videos" else "Downloading")
             .setProgress(100, if (percent.isNaN()) 0 else percent.toInt(), percent.isNaN())
             .setOngoing(true)

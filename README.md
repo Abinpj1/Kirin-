@@ -54,6 +54,8 @@ Reikai **does not host, store or upload any media**. It is a player and a catalo
 - **Ranked stream list**: direct and HLS links first, healthy torrents next, low-quality copies last. Pick your preferred quality.
 - **Torrent streaming**: torrent results play directly, with seeking.
 - **Player**: gestures for brightness, volume and seeking, double-tap to seek, hold for 2x speed, picture settings, subtitles, episode browser, and an option to open an external player.
+- **Subtitle styling**: pick a built-in font or import your own TTF / OTF, then tune boldness, italic, size, alignment, wrap width, letter and line spacing, edge style, outline thickness and opacity, shadow intensity, offset and softness, background (per line or one box, with corner rounding) and colours, with a live preview. Place subtitles anywhere on screen, and choose whether ASS / SSA / WebVTT files keep their own placement and colours or follow your settings (Settings → Subtitles, or the player's Subtitles panel).
+- **People**: details pages show the director and cast; each name opens an in-app page with a biography and filmography (anime shows characters and voice actors). Cast pages use your TMDB key; voice actor pages use AniList.
 - **Watch page**: video on top with title info, episodes and quick actions (sources, audio, subtitles, speed) underneath; go full screen any time.
 - **Mini player**: minimise the video into a floating mini player that keeps playing while you browse. Drag it to any corner, tap to reopen. A video left open is waiting, paused, in the mini player the next time you start the app.
 - **Downloads**: save titles for offline viewing.
@@ -85,7 +87,29 @@ Reikai **does not host, store or upload any media**. It is a player and a catalo
 
 ---
 
-## What's new in v0.1.6
+## What's new in v0.1.7
+
+### More subtitle customization
+- **Text**: italic or upright, left / centre / right alignment, wrap width, text opacity, letter and line spacing.
+- **Edge style**: quick presets for none, outline, shadow, raised or outline + shadow, with separate outline and shadow controls (thickness, opacity, offset, softness, colour).
+- **Background**: one box or one per line, with opacity, colour and corner rounding.
+- **Position**: bottom, middle or top presets, height from the bottom and a sideways shift.
+- Font choices include built-in fonts and your own imported TTF / OTF, with a live preview.
+
+### Improved UI
+- **One icon family**: every icon in the app now comes from [Tabler Icons](https://tabler.io/icons), including the navigation bar, settings, GitHub / Reddit links and notifications.
+- **Player**: the previous and next episode buttons use the Tabler skip icons instead of the old hand-drawn ones.
+- Consistent stroke weight and filled / outline states across screens.
+- **Director on the details page**: the director's name (or the creator for series) sits just under the Download button and opens their page.
+- **Cast and crew pages**: tap a cast member to see their photo, biography and every movie and series they appear in, plus what they directed.
+- **Anime characters and voice actors**: anime details list the characters with their voice actors (Japanese or English). Tap a character to open the voice actor's page with every anime and role they voiced.
+
+### Bug fixes and polish
+- Fixed icons that looked slightly different from screen to screen.
+- General stability fixes and polish across the player and settings.
+- Version bumped to 0.1.7 (version code 8).
+
+## v0.1.6
 
 ### New Manga section in Settings
 - **Manga sources**: browse, pin and configure every installed source.

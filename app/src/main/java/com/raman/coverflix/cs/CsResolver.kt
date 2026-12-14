@@ -68,10 +68,9 @@ object CsResolver {
     fun streams(host: CsHost, q: CsQuery): Flow<List<Stream>> = channelFlow {
         host.ensureLoaded()
         val gate = Semaphore(8)
-        // Sources that have worked and answer fast go first; ones that have been failing are skipped for a while.
+        // Sources that have worked and answer fast go first; every source is still asked.
         val all = sourcesFor(host, q)
-        val live = all.filterNot { SourceHealth.isSkippable(keyOf(it)) }.ifEmpty { all }
-        live.sortedWith(
+        all.sortedWith(
             compareByDescending<MainAPI> { minOf(SourceHealth.record(keyOf(it)).plays, 5) }
                 .thenBy { SourceHealth.record(keyOf(it)).avgMs.takeIf { ms -> ms > 0 } ?: Long.MAX_VALUE }
         ).forEach { api ->

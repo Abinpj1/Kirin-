@@ -102,7 +102,8 @@ private data class Cta(val label: String, val icon: ImageVector, val onClick: ()
 @Composable
 fun DetailScreen(
     t: Title, data: AppData, onBack: () -> Unit, onOpen: (Title) -> Unit,
-    onPlay: (String, String, PlayCtx?) -> Unit, onSources: () -> Unit = {}, autoResume: Boolean = false
+    onPlay: (String, String, PlayCtx?) -> Unit, onSources: () -> Unit = {}, autoResume: Boolean = false,
+    onPerson: (com.raman.coverflix.data.PersonRef) -> Unit = {}
 ) {
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
@@ -119,6 +120,11 @@ fun DetailScreen(
     var downloading by remember(t.key) { mutableStateOf(false) } // the next pick is saved instead of played
     val fromAddon = t.src.startsWith("http")
 
+    // Data that lands mid-transition would rebuild the whole page and drop frames, so it waits for the motion to end.
+    val settled = LocalNavSettled.current
+    val settledNow by androidx.compose.runtime.rememberUpdatedState(settled)
+    suspend fun awaitSettled() { androidx.compose.runtime.snapshotFlow { settledNow }.first { it } }
+
     // Safety net: never buffer forever if the network is slow.
     LaunchedEffect(t.key) { delay(10_000); loaded = true }
     LaunchedEffect(t.key, data.tmdbKey) {
@@ -126,17 +132,20 @@ fun DetailScreen(
         if (fromAddon) {
             val a = data.addonFor(t.src) ?: return@LaunchedEffect
             runCatching { Addons.metaDetail(a, t.type.ifBlank { "movie" }, t.id) }.getOrNull()?.let {
+                awaitSettled()
                 detail = it.first
                 addonEpisodes = it.second
                 season = it.second.map { e -> e.season }.filter { s -> s > 0 }.minOrNull() ?: 1
             }
         } else {
             if (t.kind == Kind.ANIME) {
-                animeEpisodes = runCatching {
+                val eps = runCatching {
                     data.animeEpisodesFor(t.malId.ifBlank { if (t.src == AniList.SRC) "" else t.id })
                 }.getOrDefault(emptyList())
+                awaitSettled()
+                animeEpisodes = eps
             }
-            detail = runCatching {
+            val fetched = runCatching {
                 when (t.kind) {
                     Kind.MOVIE, Kind.SERIES -> if (data.tmdbKey.isBlank()) null else Tmdb.detail(data.tmdbKey, t)
                     Kind.ANIME -> if (t.src == AniList.SRC) AniList.detail(t.id) else
@@ -145,6 +154,8 @@ fun DetailScreen(
                     Kind.FREE -> null
                 }
             }.getOrNull()
+            awaitSettled()
+            detail = fetched
         }
       } finally { loaded = true }
     }
@@ -161,9 +172,23 @@ fun DetailScreen(
             tmdbEpisodes = runCatching { Tmdb.season(data.tmdbKey, t.id, season, imdb) }.getOrDefault(emptyList())
         }
     }
+    // Anime: characters with their voice actors, and the director(s), straight from AniList.
+    var credits by remember(t.key) { mutableStateOf<com.raman.coverflix.data.AnimeCredits?>(null) }
+    LaunchedEffect(t.key) {
+        if (t.kind != Kind.ANIME || fromAddon) return@LaunchedEffect
+        val byMal = t.src != AniList.SRC
+        val id = (if (byMal) t.malId.ifBlank { t.id } else t.id).takeIf { it.toIntOrNull() != null } ?: return@LaunchedEffect
+        val got = runCatching { AniList.credits(id, byMal) }.getOrNull() ?: return@LaunchedEffect
+        awaitSettled()
+        credits = got
+    }
     var logo by remember(t.key) { mutableStateOf(Tmdb.cachedLogo(t)) }
     LaunchedEffect(t.key, data.tmdbKey) {
-        if (logo == null && data.tmdbKey.isNotBlank() && !Tmdb.logoKnown(t)) logo = Tmdb.logo(data.tmdbKey, t)
+        if (logo == null && data.tmdbKey.isNotBlank() && !Tmdb.logoKnown(t)) {
+            val found = Tmdb.logo(data.tmdbKey, t)
+            awaitSettled()
+            logo = found
+        }
     }
     val isAnime = t.kind == Kind.ANIME
     // Anime opened from AniList / MyAnimeList get Anilife-style seasons (one franchise, many AniList entries) and
@@ -185,6 +210,11 @@ fun DetailScreen(
 
     fun open(url: String) {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    // Cast names open their page in the app (TMDB / AniList); without a TMDB key a web search is all there is.
+    fun person(ref: com.raman.coverflix.data.PersonRef) {
+        if (ref.source != com.raman.coverflix.data.PersonRef.ANILIST && data.tmdbKey.isBlank()) open("https://www.google.com/search?q=" + Http.enc(ref.name))
+        else onPerson(ref)
     }
     fun share() {
         val text = listOf(t.name, t.year.takeIf { it.isNotBlank() }?.let { "($it)" }, "— found on Reikai")
@@ -221,7 +251,8 @@ fun DetailScreen(
     var trailerReady by remember(trailerId) { mutableStateOf(false) }
     var trailerPlaying by remember(trailerId) { mutableStateOf(false) }
     var trailerMuted by remember { mutableStateOf(true) }
-    LaunchedEffect(trailerId) { trailerReady = false; if (trailerId != null) { delay(500); trailerReady = true } }
+    // Creating the trailer surface is expensive: never during the open animation.
+    LaunchedEffect(trailerId, settled) { if (trailerId != null && settled && !trailerReady) { delay(500); trailerReady = true } }
     val shownRating = rememberShownRating(t)
     val saved = data.isWatched(t)
     val routeActive = LocalRouteActive.current
@@ -325,8 +356,14 @@ fun DetailScreen(
                     .heroStretchHeight(heroH) { stretch.stretchPx }
                     .graphicsLayer { clip = true }
             ) {
+                // The card's poster is already in memory: show it at once and cross-fade to the backdrop, so the page
+                // never opens on an empty box.
+                val heroModel = remember(t.key) {
+                    coil.request.ImageRequest.Builder(ctx).data(t.backdrop ?: t.poster)
+                        .placeholderMemoryCacheKey(t.poster).crossfade(300).build()
+                }
                 AsyncImage(
-                    model = t.backdrop ?: t.poster, contentDescription = t.name,
+                    model = heroModel, contentDescription = t.name,
                     contentScale = ContentScale.Crop,
                     alignment = if (t.backdrop != null) Alignment.Center else Alignment.TopCenter,
                     modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(heroH)
@@ -513,6 +550,8 @@ fun DetailScreen(
                     )
                 }
 
+
+
                 detail?.tagline?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         "“$it”", Modifier.padding(top = 20.dp), color = cs.tertiary,
@@ -558,7 +597,8 @@ fun DetailScreen(
                     }
                 }
 
-                if (useSeasons) AnimeSeasonsSection(animeSeasons, data, onEpisode = { e, ep -> playSeasonEpisode(e, ep) }, onOpen = onOpen)
+                if (!settled) Unit
+                else if (useSeasons) AnimeSeasonsSection(animeSeasons, data, onEpisode = { e, ep -> playSeasonEpisode(e, ep) }, onOpen = onOpen)
                 else if ((isSeries || isAnime) && episodes.isNotEmpty()) {
                     SectionHeader(if (isAnime) "Anime episodes · Sources" else "Episodes", Modifier.padding(top = 30.dp, bottom = 12.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -613,6 +653,51 @@ fun DetailScreen(
                     }
                 }
 
+                val directors = if (isAnime) credits?.directors.orEmpty() else detail?.directors.orEmpty().map { it.ref }
+                if (directors.isNotEmpty()) {
+                    SectionHeader(if (isAnime) "Director" else detail?.directorLabel?.replace("Directed by", "Director") ?: "Director", Modifier.padding(top = 30.dp, bottom = 12.dp))
+                    Column(Modifier.layout { m, c ->
+                        val pad = 20.dp.roundToPx()
+                        val p = m.measure(c.copy(maxWidth = c.maxWidth + pad * 2))
+                        layout(c.maxWidth, p.height) { p.place(-pad, 0) }
+                    }) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
+                            items(directors, key = { it.id.ifBlank { it.name } }) { member ->
+                                val bg = cs.onSurface.copy(alpha = 0.08f)
+                                val fg = cs.onSurface.copy(alpha = 0.8f)
+                                Column(
+                                    Modifier.width(90.dp).clip(RoundedCornerShape(16.dp))
+                                        .bounceClick { person(member) }
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(Modifier.size(78.dp).clip(CircleShape).background(bg), Alignment.Center) {
+                                        Text(
+                                            member.name.split(" ").filter { it.isNotBlank() }.take(2)
+                                                .joinToString("") { it.first().uppercase() },
+                                            color = fg, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black
+                                        )
+                                        if (member.photo != null) AsyncImage(
+                                            model = member.photo, contentDescription = member.name,
+                                            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Text(
+                                        member.name, Modifier.padding(top = 8.dp), maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center, color = cs.onSurface,
+                                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        if (isAnime) "Director" else detail?.directorLabel ?: "Director", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center, color = cs.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 detail?.cast?.takeIf { it.isNotEmpty() }?.let { cast ->
                     SectionHeader("Cast", Modifier.padding(top = 30.dp, bottom = 12.dp))
                     val tones = listOf(
@@ -632,7 +717,7 @@ fun DetailScreen(
                                 val fg = cs.onSurface.copy(alpha = 0.8f)
                                 Column(
                                     Modifier.width(90.dp).clip(RoundedCornerShape(16.dp))
-                                        .bounceClick { open("https://www.google.com/search?q=" + Http.enc(member.name)) }
+                                        .bounceClick { person(member.ref) }
                                         .padding(horizontal = 4.dp, vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
@@ -662,6 +747,8 @@ fun DetailScreen(
                         }
                     }
                 }
+
+                credits?.characters?.takeIf { it.isNotEmpty() }?.let { chars -> CharactersSection(chars) { person(it) } }
 
                 detail?.relations?.takeIf { it.isNotEmpty() }?.let { rel ->
                     SectionHeader("Relations", Modifier.padding(top = 30.dp, bottom = 12.dp))
@@ -705,7 +792,7 @@ fun DetailScreen(
                 }.distinctBy { it.first }
                 if (rows.isNotEmpty()) {
                     SectionHeader("Details", Modifier.padding(top = 30.dp, bottom = 12.dp))
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainer.copy(alpha = 0.6f)).border(0.75.dp, CardBorderColor.copy(alpha = 0.08f), RoundedCornerShape(22.dp))) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainerHigh.copy(alpha = 0.48f)).border(0.75.dp, CardBorderColor.copy(alpha = 0.08f), RoundedCornerShape(22.dp))) {
                         rows.forEachIndexed { i, (label, value) ->
                             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.Top) {
                                 Text(label, Modifier.width(112.dp), color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

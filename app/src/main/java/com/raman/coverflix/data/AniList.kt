@@ -246,4 +246,109 @@ object AniList {
             info = info, relations = relations
         )
     }
+    private fun personRef(o: JSONObject?): PersonRef? {
+        o ?: return null
+        val id = o.optInt("id").takeIf { it > 0 } ?: return null
+        val name = o.optJSONObject("name")?.str("userPreferred") ?: return null
+        return PersonRef(PersonRef.ANILIST, id.toString(), name, o.optJSONObject("image")?.str("large"))
+    }
+
+    private val DIRECTOR_ROLE = Regex("^(chief |series |general )?director$", RegexOption.IGNORE_CASE)
+
+    /** Main characters first, each with the Japanese and English voice actors AniList lists, plus the show's director(s). */
+    suspend fun credits(id: String, byMal: Boolean = false): AnimeCredits {
+        val va = "id name{userPreferred} image{large}"
+        val q = """
+            query(${'$'}id:Int){ Media(${if (byMal) "idMal" else "id"}:${'$'}id,type:ANIME){
+              characters(perPage:30,sort:[ROLE,FAVOURITES_DESC]){ edges{ role node{ id name{userPreferred} image{large} }
+                ja:voiceActors(language:JAPANESE,sort:RELEVANCE){ $va } en:voiceActors(language:ENGLISH,sort:RELEVANCE){ $va } } }
+              staff(perPage:25){ edges{ role node{ $va } } }
+            } }
+        """
+        val body = JSONObject().put("query", q).put("variables", JSONObject().put("id", id.toInt())).toString()
+        val m = JSONObject(Http.postJson(URL, body)).optJSONObject("data")?.optJSONObject("Media") ?: return AnimeCredits()
+        val chars = m.optJSONObject("characters")?.optJSONArray("edges")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                val e = a.optJSONObject(i) ?: return@mapNotNull null
+                val n = e.optJSONObject("node") ?: return@mapNotNull null
+                val name = n.optJSONObject("name")?.str("userPreferred") ?: return@mapNotNull null
+                val img = n.optJSONObject("image")?.str("large")?.takeIf { !it.contains("default.png") }
+                AnimeCharacter(
+                    n.optInt("id").toString(), name, img, pretty(e.str("role")).orEmpty(),
+                    voiceJa = personRef(e.optJSONArray("ja")?.optJSONObject(0)),
+                    voiceEn = personRef(e.optJSONArray("en")?.optJSONObject(0))
+                )
+            }
+        }.orEmpty()
+        val directors = m.optJSONObject("staff")?.optJSONArray("edges")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                val e = a.optJSONObject(i) ?: return@mapNotNull null
+                if (!DIRECTOR_ROLE.matches(e.optString("role").trim())) null else personRef(e.optJSONObject("node"))
+            }
+        }.orEmpty().distinctBy { it.id }.take(3)
+        return AnimeCredits(chars, directors)
+    }
+
+    private fun pretty(s: String?) = s?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() }
+
+    private fun date(o: JSONObject?): String? {
+        val y = o?.optInt("year") ?: 0
+        if (y <= 0) return null
+        val m = o?.optInt("month") ?: 0
+        val d = o?.optInt("day") ?: 0
+        return if (m > 0 && d > 0) "%04d-%02d-%02d".format(y, m, d) else if (m > 0) "%04d-%02d".format(y, m) else y.toString()
+    }
+
+    /** A voice actor / director / staff member with the anime they worked on. */
+    suspend fun staff(id: String): PersonPage? {
+        val media = "id idMal title{romaji english} coverImage{extraLarge large} bannerImage description(asHtml:false) averageScore episodes format status startDate{year month day} isAdult"
+        val q = """
+            query(${'$'}id:Int){ Staff(id:${'$'}id){
+              name{userPreferred native} image{large} description(asHtml:false) primaryOccupations languageV2
+              dateOfBirth{year month day} dateOfDeath{year month day} homeTown yearsActive
+              characterMedia(perPage:50,sort:POPULARITY_DESC){ edges{ node{ $media } characters{ name{userPreferred} } } }
+              staffMedia(type:ANIME,perPage:50,sort:POPULARITY_DESC){ edges{ staffRole node{ $media } } }
+            } }
+        """
+        val body = JSONObject().put("query", q).put("variables", JSONObject().put("id", id.toInt())).toString()
+        val s = JSONObject(Http.postJson(URL, body)).optJSONObject("data")?.optJSONObject("Staff") ?: return null
+        val name = s.optJSONObject("name")?.str("userPreferred") ?: return null
+        fun credit(node: JSONObject?, note: String): PersonCredit? {
+            node ?: return null
+            if (node.optBoolean("isAdult") && !AdultGate.allowed) return null
+            return parse(node)?.let { PersonCredit(it, note) }
+        }
+        // One card per anime, listing every character they voiced in it.
+        val voice = LinkedHashMap<String, Pair<Title, MutableList<String>>>()
+        s.optJSONObject("characterMedia")?.optJSONArray("edges")?.let { a ->
+            for (i in 0 until a.length()) {
+                val e = a.optJSONObject(i) ?: continue
+                val t = credit(e.optJSONObject("node"), "")?.title ?: continue
+                val names = e.optJSONArray("characters")?.let { c -> (0 until c.length()).mapNotNull { c.optJSONObject(it)?.optJSONObject("name")?.str("userPreferred") } }.orEmpty()
+                voice.getOrPut(t.id) { t to mutableListOf() }.second.addAll(names)
+            }
+        }
+        val voiceCredits = voice.values.map { (t, n) -> PersonCredit(t, n.distinct().take(3).joinToString(", ")) }
+        val work = s.optJSONObject("staffMedia")?.optJSONArray("edges")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                val e = a.optJSONObject(i) ?: return@mapNotNull null
+                credit(e.optJSONObject("node"), e.optString("staffRole"))
+            }
+        }.orEmpty().distinctBy { it.title.id }
+        val sections = listOf("Voice roles" to voiceCredits, "Staff work" to work).filter { it.second.isNotEmpty() }
+        val bio = (s.str("description") ?: "").replace(Regex("~!.*?!~", RegexOption.DOT_MATCHES_ALL), "")
+            .replace("__", "").replace("**", "").replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("<[^>]*>"), "").replace(Regex("\\n{3,}"), "\n\n").trim()
+        val occupations = s.optJSONArray("primaryOccupations")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+        val years = s.optJSONArray("yearsActive")?.let { a -> (0 until a.length()).map { a.optInt(it) }.filter { it > 0 } }.orEmpty()
+        val facts = listOfNotNull(
+            s.str("languageV2")?.let { "Language" to it },
+            date(s.optJSONObject("dateOfBirth"))?.let { "Born" to it },
+            date(s.optJSONObject("dateOfDeath"))?.let { "Died" to it },
+            s.str("homeTown")?.let { "Hometown" to it },
+            years.takeIf { it.isNotEmpty() }?.let { "Active" to (if (it.size > 1) "${it.first()} – ${it.last()}" else "since ${it.first()}") }
+        )
+        return PersonPage(name, s.optJSONObject("image")?.str("large"), occupations.joinToString(" • "), bio, facts, sections)
+    }
+
 }

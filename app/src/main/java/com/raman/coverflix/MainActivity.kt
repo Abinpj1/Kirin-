@@ -54,12 +54,23 @@ class MainActivity : ComponentActivity() {
         com.raman.coverflix.ui.ReleaseNotifier.schedule(applicationContext)
         com.raman.coverflix.manga.MangaUpdateWorker.schedule(applicationContext)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         handleAuth(intent)
         handleOpen(intent)
         setContent { CoverFlixTheme { CoverFlixApp() } }
+    }
+
+    // The app is dark only: bar icons stay white after rotation, full screen, picture-in-picture or a dialog.
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.raman.coverflix.ui.keepBarIconsLight(window)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) com.raman.coverflix.ui.keepBarIconsLight(window)
     }
 
     // Every return to the app lets the anime lists catch up (throttled in AppData.autoSync).

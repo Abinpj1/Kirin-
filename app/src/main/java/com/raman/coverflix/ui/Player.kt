@@ -36,7 +36,6 @@ import com.raman.coverflix.data.Kind
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.graphics.Color as AColor
 import android.media.AudioManager
 import android.net.Uri
 import android.os.SystemClock
@@ -151,12 +150,12 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.raman.coverflix.cs.TorrentState
@@ -919,6 +918,17 @@ private fun ExoPlayback(
         val transform = rememberTransformableState { zoomChange, _, _ ->
             if (!locked) zoom = (zoom * zoomChange).coerceIn(1f, 4f)
         }
+        // Subtitles are drawn by our own renderer (SubtitleOverlay.kt) rather than Media3's SubtitleView, which cannot do
+        // separate outline / shadow strength, letter and line spacing, or honour a position on ASS and WebVTT cues.
+        val subOverlay = remember { arrayOfNulls<SubtitleOverlayView>(1) }
+        DisposableEffect(exo) {
+            val cueListener = object : Player.Listener {
+                override fun onCues(cueGroup: CueGroup) { subOverlay[0]?.setCues(cueGroup.cues) }
+            }
+            exo.addListener(cueListener)
+            subOverlay[0]?.setCues(exo.currentCues.cues)
+            onDispose { exo.removeListener(cueListener) }
+        }
         AndroidView(
             factory = { c ->
                 // TextureView-backed (see res/layout/reikai_player_view.xml): it can be rounded, moved and animated
@@ -930,20 +940,25 @@ private fun ExoPlayback(
                     this.player = exo
                     useController = false
                     setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                    // The viewer's own subtitle look wins over whatever styling a file (ASS/SSA, TTML) carries.
-                    subtitleView?.setApplyEmbeddedStyles(false)
-                    subtitleView?.setApplyEmbeddedFontSizes(false)
+                    // Media3's own subtitle view stays hidden; ours sits over the whole picture so a position is a position
+                    // on screen, also when the video is zoomed or cropped.
+                    subtitleView?.visibility = View.GONE
+                    val overlay = SubtitleOverlayView(c)
+                    val lp = android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    (overlayFrameLayout ?: this).addView(overlay, lp)
+                    subOverlay[0] = overlay
                 }
             },
             update = {
                 it.player = exo
                 it.resizeMode = fit.mode
-                it.subtitleView?.apply {
-                    visibility = if (mode == WatchMode.MINI && !PipHost.inPip) View.GONE else View.VISIBLE
-                    setStyle(subtitleCaptionStyle(context))
-                    setFractionalTextSize(PlayerPrefs.subtitleSize)
-                    // Subtitles ride above the controls while they are up, back down when they hide.
-                    setBottomPaddingFraction(PlayerPrefs.subPos + if (controls && !locked) 0.18f else 0f)
+                subOverlay[0]?.let { sub ->
+                    sub.visibility = if (mode == WatchMode.MINI && !PipHost.inPip) View.GONE else View.VISIBLE
+                    sub.style = PlayerPrefs.subStyle()
+                    // Subtitles ride above the controls while they are up (only if they would be under them), back down when they hide.
+                    sub.setLift(if (controls && !locked) 0.26f else 0f)
                 }
             },
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
@@ -1410,7 +1425,7 @@ private fun ExoPlayback(
                             if (opts.isEmpty()) PanelHint("No subtitles came with this stream")
                             Spacer(Modifier.height(6.dp))
                             if (ctx != null) SheetRow("Online subtitles", "Search and download subtitles for this video", false, Ti.Search) { panel = Panel.OPENSUBS }
-                            SheetRow("Customize subtitles", "Font, size, colour, opacity, edge and position", false, Ti.Typography) { panel = Panel.SUBSTYLE }
+                            SheetRow("Customize subtitles", "Font, size, outline, shadow, spacing and position", false, Ti.Typography) { panel = Panel.SUBSTYLE }
                         }
                     }
                     Panel.SUBSTYLE -> PanelScaffold("Subtitle style", { panel = Panel.NONE }, onBack = { panel = Panel.SUBTITLES }) {
@@ -1463,7 +1478,7 @@ private fun ExoPlayback(
         }
         // Full screen: the sheet sits over the video. Watch page: the video box is too small, so it opens as a dialog.
         if (fullscreen) sheet()
-        else if (panel != Panel.NONE || panelState.currentState) androidx.compose.ui.window.Dialog(
+        else if (panel != Panel.NONE || panelState.currentState || !panelState.isIdle) androidx.compose.ui.window.Dialog(
             onDismissRequest = { panel = Panel.NONE },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) { FullBleedDialog(); Box(Modifier.fillMaxSize()) { sheet() } }
@@ -1478,6 +1493,8 @@ private fun FullBleedDialog() {
         val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
         w.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
         w.setDimAmount(0f)
+        w.setWindowAnimations(0) // the sheet animates itself; a second system animation on top reads as a stutter
+        keepBarIconsLight(w)
         if (android.os.Build.VERSION.SDK_INT >= 28) w.attributes = w.attributes.apply {
             layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -1663,10 +1680,16 @@ private fun BoxScope.PlayerSheet(
     val cfg = LocalConfiguration.current
     val portrait = cfg.screenHeightDp > cfg.screenWidthDp
     val width = if (portrait) minOf(cfg.screenWidthDp * 0.88f, 400f) else minOf(cfg.screenWidthDp * 0.55f, 400f)
-    AnimatedVisibility(state, Modifier.fillMaxSize(), enter = fadeIn(FlixMotion.tweenFor(140)), exit = fadeOut(FlixMotion.tweenFor(140))) {
+    // The scrim needs its own state. Sharing [state] with the panel let the shorter fade mark the whole sheet as closed
+    // while the panel was still sliding, which tore the dialog down half way.
+    val scrimState = remember { MutableTransitionState(false) }
+    scrimState.targetState = visible
+    AnimatedVisibility(scrimState, Modifier.fillMaxSize(), enter = fadeIn(FlixMotion.tweenFor(200)), exit = fadeOut(FlixMotion.tweenFor(200))) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).scrimClickable { onClose() })
     }
     var drag by remember { mutableFloatStateOf(0f) }
+    // A swiped-away panel keeps its offset while it leaves (no jump back); reset on the next open.
+    LaunchedEffect(visible) { if (visible) drag = 0f }
     val shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
     AnimatedVisibility(
         state, Modifier.align(Alignment.CenterEnd),
@@ -1680,7 +1703,7 @@ private fun BoxScope.PlayerSheet(
                 .scrimClickable { }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
-                        onDragEnd = { if (drag > 80.dp.toPx()) onClose(); drag = 0f },
+                        onDragEnd = { if (drag > 80.dp.toPx()) onClose() else drag = 0f },
                         onDragCancel = { drag = 0f }
                     ) { change, dx -> change.consume(); drag = (drag + dx).coerceAtLeast(0f) }
                 }
@@ -1751,15 +1774,15 @@ private fun <T> SheetGrid(items: List<T>, cols: Int, item: @Composable (T, Modif
 @Composable
 internal fun PlChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) cs.primary else Color.Transparent, FlixMotion.tweenFor(160), label = "plChipBg")
+    val bg by animateColorAsState(if (selected) cs.primary.copy(alpha = 0.22f) else Color(0x14FFFFFF), FlixMotion.tweenFor(160), label = "plChipBg")
     val shape = RoundedCornerShape(50)
     Box(
         modifier.bounceClick(onClick).heightIn(min = 44.dp).clip(shape).background(bg)
-            .border(1.dp, if (selected) Color.Transparent else Color(0x29FFFFFF), shape).padding(horizontal = 14.dp),
+            .border(1.dp, if (selected) cs.primary else Color(0x1FFFFFFF), shape).padding(horizontal = 14.dp),
         Alignment.Center
     ) {
         Text(
-            text, color = if (selected) cs.onPrimary else PlSecondary, fontSize = 14.sp,
+            text, color = if (selected) cs.primary else PlSecondary, fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1
         )
     }
@@ -1897,21 +1920,6 @@ private fun isTransient(e: PlaybackException): Boolean = e.errorCode in setOf(
     PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
     PlaybackException.ERROR_CODE_TIMEOUT
 )
-
-/** The viewer's subtitle look (Settings → Player, or the Subtitles panel) as a Media3 caption style. */
-private fun subtitleCaptionStyle(context: android.content.Context): CaptionStyleCompat {
-    val p = PlayerPrefs
-    val edge = when (p.subEdge) {
-        1 -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
-        2 -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
-        3 -> CaptionStyleCompat.EDGE_TYPE_RAISED
-        else -> CaptionStyleCompat.EDGE_TYPE_NONE
-    }
-    return CaptionStyleCompat(
-        withAlpha(p.subColor, p.subTextAlpha), withAlpha(p.subBgColor, p.subBgAlpha), AColor.TRANSPARENT,
-        edge, p.subEdgeColor, subTypeface(context)
-    )
-}
 
 private fun mediaItemFor(url: String, ctx: PlayCtx?): MediaItem {
     val subs = ctx?.subtitles.orEmpty().map { t ->

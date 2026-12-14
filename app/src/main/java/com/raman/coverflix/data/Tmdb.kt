@@ -76,10 +76,22 @@ object Tmdb {
             (0 until minOf(a.length(), 15)).mapNotNull { i ->
                 val c = a.getJSONObject(i)
                 c.str("name")?.let { n ->
-                    CastMember(n, c.str("profile_path")?.let { "https://image.tmdb.org/t/p/w185$it" }, c.optString("character"))
+                    CastMember(n, c.str("profile_path")?.let { "https://image.tmdb.org/t/p/w185$it" }, c.optString("character"), c.optInt("id").toString())
                 }
             }
         } ?: emptyList()
+
+        // Movies: the crew's Director(s). Series rarely list one, so they show their creators instead.
+        fun crewPerson(c: JSONObject) = c.str("name")?.let { n ->
+            CastMember(n, c.str("profile_path")?.let { "https://image.tmdb.org/t/p/w185$it" }, id = c.optInt("id").toString())
+        }
+        val directors = if (type == "movie") {
+            o.optJSONObject("credits")?.optJSONArray("crew")?.let { a ->
+                (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("job") == "Director" }.mapNotNull(::crewPerson)
+            }.orEmpty().distinctBy { it.id }.take(3)
+        } else {
+            o.optJSONArray("created_by")?.let { a -> (0 until a.length()).mapNotNull { crewPerson(a.getJSONObject(it)) } }.orEmpty().take(3)
+        }
 
         val runtime = if (type == "movie") {
             o.optInt("runtime").takeIf { it > 0 }?.let { "${it / 60}h ${it % 60}m" } ?: ""
@@ -110,7 +122,8 @@ object Tmdb {
             imdb?.let { "IMDb" to it }
         ).filter { it.first.isNotBlank() }
         return Detail(
-            genres, o.optString("tagline"), trailer, providers, cast, runtime,
+            genres, o.optString("tagline"), trailer, providers, cast, directors,
+            if (type == "movie") "Directed by" else "Created by", runtime,
             imdbId = imdb, seasonCount = if (type == "tv") o.optInt("number_of_seasons") else 0,
             status = statusLabel(o.str("status")), similar = similar, videos = videos, info = info
         )
@@ -158,6 +171,49 @@ object Tmdb {
                 airDate = e.airDate ?: k.airDate, runtime = if (e.runtime > 0) e.runtime else k.runtime
             )
         }
+    }
+
+    /** TMDB person id for [name] (first search hit), for cast that came from an addon without ids. */
+    suspend fun personIdByName(key: String, name: String): String? {
+        val o = JSONObject(Http.get("$BASE/search/person?api_key=$key&language=en-US&query=${Http.enc(name)}&include_adult=${AdultGate.tmdbFlag}"))
+        return o.optJSONArray("results")?.optJSONObject(0)?.optInt("id")?.takeIf { it > 0 }?.toString()
+    }
+
+    /** An actor / director / crew member with everything they appear in. */
+    suspend fun person(key: String, id: String): PersonPage? {
+        val o = JSONObject(Http.get("$BASE/person/$id?api_key=$key&language=en-US&append_to_response=combined_credits"))
+        val name = o.str("name") ?: return null
+        val credits = o.optJSONObject("combined_credits")
+        fun entries(arr: org.json.JSONArray?) = (0 until (arr?.length() ?: 0)).map { arr!!.getJSONObject(it) }
+            .filter { (it.optString("media_type") == "movie" || it.optString("media_type") == "tv") && it.str("poster_path") != null }
+            .filter { AdultGate.allowed || !it.optBoolean("adult") }
+        fun section(items: List<JSONObject>, note: (JSONObject) -> String): List<PersonCredit> {
+            // The same title can appear once per role: keep the most popular entry of each.
+            val seen = HashSet<String>()
+            return items.sortedByDescending { it.optDouble("popularity", 0.0) }.mapNotNull { e ->
+                if (!seen.add(e.optString("media_type") + e.optInt("id"))) return@mapNotNull null
+                parse(e, null)?.let { PersonCredit(it, note(e)) }
+            }.take(80)
+        }
+        val acting = section(entries(credits?.optJSONArray("cast")).filterNot { e ->
+            // Talk-show / news appearances as themselves are noise on an actor's page.
+            e.optString("media_type") == "tv" && (e.optString("character").contains("Self", true) ||
+                e.optJSONArray("genre_ids")?.let { g -> (0 until g.length()).any { g.optInt(it) == 10767 || g.optInt(it) == 10763 } } == true)
+        }) { it.optString("character") }
+        val directing = section(entries(credits?.optJSONArray("crew")).filter { it.optString("job") == "Director" }) { "Director" }
+        val dept = o.str("known_for_department").orEmpty()
+        val sections = (if (dept == "Directing") listOf("Directing" to directing, "Acting" to acting) else listOf("Acting" to acting, "Directing" to directing))
+            .filter { it.second.isNotEmpty() }
+        val facts = listOfNotNull(
+            o.str("birthday")?.let { "Born" to it },
+            o.str("deathday")?.let { "Died" to it },
+            o.str("place_of_birth")?.let { "Birthplace" to it },
+            o.optJSONArray("also_known_as")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotBlank() } }.take(3) }
+                ?.takeIf { it.isNotEmpty() }?.let { "Also known as" to it.joinToString(", ") }
+        )
+        return PersonPage(
+            name, img(o.str("profile_path"), "w500"), dept, o.optString("biography").trim(), facts, sections
+        )
     }
 
     private val logoCache = java.util.concurrent.ConcurrentHashMap<String, String>()

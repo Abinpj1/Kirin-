@@ -4,6 +4,7 @@
     <style name="Theme.CoverFlix" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg_base</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenBackground">#FF000000</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>

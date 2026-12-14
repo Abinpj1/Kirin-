@@ -633,10 +633,10 @@ class AppData(private val prefs: Prefs) {
 
         try {
             val candidates = addons.filter { it.supportsStream(type, id) }
-            val live = candidates.filterNot { SourceHealth.isSkippable(it.name) }.ifEmpty { candidates }
+            // Every installed source is asked, including ones that failed before; ranking still puts weak ones last.
             withTimeoutOrNull(SEARCH_HARD_MS) {
                 coroutineScope {
-                    live.forEach { a -> launch { push(fetchAddon(a, type, id)) } }
+                    candidates.forEach { a -> launch { push(fetchAddon(a, type, id)) } }
                     if (title != null && csInstalled.isNotEmpty()) launch {
                         val se = CsResolver.seasonEpisodeOf(id)
                         val q = CsQuery(

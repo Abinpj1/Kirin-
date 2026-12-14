@@ -93,13 +93,21 @@ object DownloadStore {
             }
         }
         DownloadManager(app, DefaultDownloadIndex(database(app)), factory)
-            .apply { maxParallelDownloads = 2 }
+            .apply {
+                maxParallelDownloads = 2
+                addListener(object : DownloadManager.Listener {
+                    override fun onDownloadChanged(downloadManager: DownloadManager, download: Download, finalException: Exception?) {
+                        if (download.state == Download.STATE_COMPLETED) DownloadExport.video(app, download)
+                    }
+                })
+            }
             .also { manager = it }
     }
 
     /** Picks unfinished downloads back up after the app was closed. */
     fun resumePending(c: Context) {
         runCatching { DownloadService.start(c.applicationContext, FlixDownloadService::class.java) }
+        runCatching { DownloadExport.catchUp(c) }
     }
 
     fun start(c: Context, play: PlayCtx, url: String, headers: Map<String, String> = play.headers) {
@@ -218,7 +226,7 @@ object DownloadStore {
         })
         .toString().toByteArray()
 
-    private fun meta(r: DownloadRequest): Meta? = runCatching {
+    internal fun meta(r: DownloadRequest): Meta? = runCatching {
         val o = JSONObject(String(r.data))
         val h = o.getJSONObject("headers")
         val s = o.getJSONArray("subs")
@@ -266,5 +274,6 @@ object DownloadStore {
     fun remove(c: Context, id: String) {
         DownloadService.sendRemoveDownload(c.applicationContext, FlixDownloadService::class.java, id, false)
         runCatching { subtitleDir(c, id).deleteRecursively() }
+        DownloadExport.forget(c, id)
     }
 }

@@ -222,6 +222,7 @@ internal fun WatchOverlay(
                     }
                 }
                 if (mode != WatchMode.FULL) {
+                    keepBarIconsLight(w)
                     // A brightness swipe in full screen only lasts for full screen.
                     val lp = w.attributes
                     lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -242,6 +243,7 @@ internal fun WatchOverlay(
                 lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                 w.attributes = lp
                 WindowCompat.getInsetsController(w, w.decorView).show(WindowInsetsCompat.Type.systemBars())
+                keepBarIconsLight(w)
             }
         }
     }
@@ -781,7 +783,7 @@ private fun WatchPage(
             if (rows.isNotEmpty()) Column(Modifier.padding(horizontal = pad)) {
                 SectionHeader("Details", Modifier.padding(top = 26.dp, bottom = 12.dp))
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainer.copy(alpha = 0.6f))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(cs.surfaceContainerHigh.copy(alpha = 0.48f))
                         .border(0.75.dp, CardBorderColor.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
                 ) {
                     rows.forEachIndexed { i, (label, value) ->
@@ -850,6 +852,7 @@ private fun WpEpisodeRow(e: PlayerEpisode, now: Boolean, fallbackArt: String?, o
     Row(
         Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(if (now) cs.primary.copy(alpha = 0.16f) else Color.Transparent)
+            .border(1.5.dp, if (now) cs.primary else Color.Transparent, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -857,12 +860,12 @@ private fun WpEpisodeRow(e: PlayerEpisode, now: Boolean, fallbackArt: String?, o
             if (art != null) AsyncImage(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (now) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
-                Icon(Ti.Play, null, Modifier.size(22.dp), tint = cs.primary)
+                NowPlayingBars(cs.primary)
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
-                if (now) "${e.code}  •  Now playing" else e.code, color = if (now) cs.primary else cs.onSurfaceVariant,
+                if (now) "${e.code}  •  NOW PLAYING" else e.code, color = if (now) cs.primary else cs.onSurfaceVariant,
                 fontSize = 12.sp, fontWeight = FontWeight.Bold
             )
             Text(

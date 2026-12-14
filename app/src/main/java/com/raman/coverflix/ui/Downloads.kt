@@ -55,6 +55,13 @@ fun DownloadsScreen(onBack: () -> Unit, onPlay: (String, String, PlayCtx?) -> Un
             )
         }
         val ctx = androidx.compose.ui.platform.LocalContext.current
+        val pickFolder = rememberFolderPicker()
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).flixCard()) {
+            DialogOption(
+                DownloadFolder.label()?.let { "Saving to $it" } ?: "Choose download folder", DownloadFolder.uri != null, pickFolder,
+                subtitle = if (DownloadFolder.uri == null) "Downloads are only kept inside the app" else "Tap to change", icon = Ti.Download
+            )
+        }
         var items by remember { mutableStateOf<List<DownloadStore.Item>?>(null, androidx.compose.runtime.neverEqualPolicy()) }
         // Progress changes inside the same Download objects, so every poll must redraw (neverEqualPolicy).
         var tick by remember { mutableStateOf(0) }

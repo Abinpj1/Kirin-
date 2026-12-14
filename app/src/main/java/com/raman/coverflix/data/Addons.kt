@@ -185,7 +185,7 @@ object Addons {
             imdb?.let { "IMDb" to it }
         )
         return Detail(
-            genres = genres, runtime = m.str("runtime") ?: "", cast = cast, imdbId = imdb, status = statusLabel(m.str("status")),
+            genres = genres, runtime = m.str("runtime") ?: "", cast = cast, directors = list("director").take(3).map { CastMember(it) }, imdbId = imdb, status = statusLabel(m.str("status")),
             trailerUrl = videos.firstOrNull()?.url, videos = videos, info = info
         ) to
             vids.sortedWith(compareBy({ it.season }, { it.number }))

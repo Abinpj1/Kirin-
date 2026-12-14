@@ -80,9 +80,10 @@ fun FlixDialog(
         var shown by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { shown = true }
         val p by animateFloatAsState(
-            if (shown) 1f else 0f, tween(FlixMotion.ms(220), easing = FlixMotion.Standard), label = "dialogIn"
+            if (shown) 1f else 0f, flixSpring(0.72f, 420f), label = "dialogIn"
         )
-        val shape = RoundedCornerShape(24.dp)
+        val shape = RoundedCornerShape(28.dp)
+        val blurred = dialogBackdropBlur()
         Box(
             Modifier.fillMaxSize().imePadding().scrimClickable { if (dismissOnOutside) onDismiss() },
             contentAlignment = Alignment.Center
@@ -92,14 +93,13 @@ fun FlixDialog(
                     .padding(horizontal = 20.dp, vertical = 28.dp)
                     .widthIn(max = 400.dp).fillMaxWidth()
                     .graphicsLayer {
-                        alpha = p
-                        val s = 0.96f + 0.04f * p
+                        alpha = p.coerceIn(0f, 1f)
+                        val s = 0.9f + 0.1f * p
                         scaleX = s; scaleY = s
                         translationY = (1f - p) * 10.dp.toPx()
                     }
                     .clip(shape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(0.75.dp, CardBorderColor, shape)
+                    .glass(shape, if (blurred) 0.78f else 1f)
                     .scrimClickable { }
             ) {
                 Column(
@@ -176,7 +176,7 @@ fun DialogButton(
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(90), label = "dlgBtn")
     PressHaptic(src, if (primary) Haptic.CLICK else Haptic.TICK)
-    val bg = when { !primary -> Color.Transparent; danger -> cs.error; else -> cs.primary }
+    val bg = when { !primary -> cs.onSurface.copy(alpha = 0.07f); danger -> cs.error; else -> cs.primary }
     val fg = when { primary && danger -> cs.onError; primary -> cs.onPrimary; danger -> cs.error; else -> cs.onSurface }
     Box(
         modifier

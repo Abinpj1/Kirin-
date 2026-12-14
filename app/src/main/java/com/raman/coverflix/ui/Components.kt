@@ -2,6 +2,8 @@
 
 package com.raman.coverflix.ui
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
@@ -84,7 +86,8 @@ fun Modifier.slideInOnAppear(): Modifier = composed {
     LaunchedEffect(Unit) { p.animateTo(1f, tween(FlixMotion.ms(520), easing = FlixMotion.Standard)) }
     graphicsLayer {
         val v = p.value
-        translationY = (1f - v) * 26.dp.toPx()
+        translationY = (1f - v) * 22.dp.toPx()
+        scaleX = 0.94f + 0.06f * v; scaleY = scaleX
         alpha = v
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
@@ -102,13 +105,19 @@ fun Modifier.bounceClick(press: Haptic?, onClick: () -> Unit): Modifier = compos
     val pressed by src.collectIsPressedAsState()
     // TV: the focused item lifts a little (with the FocusRing drawn by the indication).
     val focused by src.collectIsFocusedAsState()
-    val s by animateFloatAsState(if (pressed) 0.9f else if (focused && FlixLayout.isTv) 1.06f else 1f, flixSpring(0.45f, 600f), label = "press")
+    val s by animateFloatAsState(if (pressed) 0.95f else if (focused && FlixLayout.isTv) 1.06f else 1f, flixSpring(0.55f, 500f), label = "press")
     // Felt the moment the finger lands: the press is physical before the click even registers.
     PressHaptic(src, press)
+    val spot = remember { floatArrayOf(0.5f, 0.5f) }
+    val root = androidx.compose.ui.platform.LocalView.current
     this
+        .onGloballyPositioned {
+            val c = it.boundsInWindow().center
+            if (root.width > 0 && root.height > 0) { spot[0] = c.x / root.width; spot[1] = c.y / root.height }
+        }
         .zIndex(if (focused) 1f else 0f)
         .graphicsLayer { scaleX = s; scaleY = s }
-        .clickable(interactionSource = src, indication = FocusRing, onClick = onClick)
+        .clickable(interactionSource = src, indication = FocusRing, onClick = { TapOrigin.set(spot); onClick() })
 }
 
 /** Same springy press, plus an optional long-press (used for quick "add to watchlist"). */
@@ -116,14 +125,20 @@ fun Modifier.bounceClick(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modif
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val focused by src.collectIsFocusedAsState()
-    val s by animateFloatAsState(if (pressed) 0.92f else if (focused && FlixLayout.isTv) 1.06f else 1f, flixSpring(0.45f, 600f), label = "press")
+    val s by animateFloatAsState(if (pressed) 0.95f else if (focused && FlixLayout.isTv) 1.06f else 1f, flixSpring(0.55f, 500f), label = "press")
     val view = androidx.compose.ui.platform.LocalView.current
     PressHaptic(src, Haptic.TICK)
+    val spot = remember { floatArrayOf(0.5f, 0.5f) }
+    val root = androidx.compose.ui.platform.LocalView.current
     this
+        .onGloballyPositioned {
+            val c = it.boundsInWindow().center
+            if (root.width > 0 && root.height > 0) { spot[0] = c.x / root.width; spot[1] = c.y / root.height }
+        }
         .zIndex(if (focused) 1f else 0f)
         .graphicsLayer { scaleX = s; scaleY = s }
         .combinedClickable(
-            interactionSource = src, indication = FocusRing, onClick = onClick,
+            interactionSource = src, indication = FocusRing, onClick = { TapOrigin.set(spot); onClick() },
             onLongClick = onLongClick?.let { lc -> { FlixHaptics.perform(view, Haptic.HEAVY); lc() } }
         )
 }
@@ -236,7 +251,8 @@ fun PosterCard(
     saved: Boolean = false, onLongClick: (() -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
-    Column(modifier.width(width).slideInOnAppear().bounceClick(onClick, onLongClick)) {
+    val colModifier = if (width != Dp.Unspecified) modifier.width(width) else modifier.fillMaxWidth()
+    Column(colModifier.slideInOnAppear().bounceClick(onClick, onLongClick)) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -244,16 +260,7 @@ fun PosterCard(
                 .clip(RoundedCornerShape(FlixDims.posterRadius))
                 .background(cs.surfaceContainerHigh)
         ) {
-            if (t.poster != null) {
-                AsyncImage(
-                    model = t.poster, contentDescription = t.name,
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(t.name.take(1), style = MaterialTheme.typography.headlineLarge, color = cs.primary)
-                }
-            }
+            TitleArt(t, landscape = false, Modifier.fillMaxSize())
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))))
@@ -299,10 +306,7 @@ fun LandscapeCard(
             .clip(RoundedCornerShape(FlixDims.posterRadius)).background(cs.surfaceContainerHigh)
             .bounceClick(onClick, onLongClick)
     ) {
-        AsyncImage(
-            model = t.backdrop ?: t.poster, contentDescription = t.name,
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
-        )
+        TitleArt(t, landscape = true, Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f))
@@ -481,7 +485,7 @@ fun BouncyButton(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(corner.dp))
-            .background(if (filled) cs.primary else cs.surfaceContainerHighest)
+            .then(if (filled) Modifier.background(cs.primary) else Modifier.glass(RoundedCornerShape(corner.dp)))
             .clickable(interactionSource = src, indication = FocusRing, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = vPad),
         verticalAlignment = Alignment.CenterVertically,
@@ -567,7 +571,7 @@ fun GlassIconButton(
     val container = lerp(Color.Black.copy(alpha = 0.38f), cs.surfaceContainerHighest, solid)
     val tint = lerp(Color.White, cs.onSurface, solid)
     Box(
-        modifier.size(size).bounceClick(onClick).clip(RoundedCornerShape(50)).background(container),
+        modifier.size(size).bounceClick(onClick).clip(RoundedCornerShape(50)).background(container).border(0.5.dp, Color.White.copy(alpha = 0.14f * (1f - solid)), RoundedCornerShape(50)),
         Alignment.Center
     ) { Icon(icon, description, Modifier.size(if (size < 40.dp) 19.dp else 22.dp), tint = tint) }
 }
@@ -587,7 +591,7 @@ fun FlixIconButton(
     val (bg, fg) = when {
         filled -> cs.primary to cs.onPrimary
         selected -> cs.primaryContainer to cs.onPrimaryContainer
-        else -> cs.surfaceContainerHighest to cs.onSurface
+        else -> cs.surfaceContainerHighest.copy(alpha = 0.62f) to cs.onSurface
     }
     Box(
         modifier.size(size)
@@ -619,4 +623,11 @@ fun TabHeader(
         }
         action()
     }
+}
+
+/** Last tapped element, as a fraction of the screen. */
+internal object TapOrigin {
+    var x = 0.5f
+    var y = 0.5f
+    fun set(p: FloatArray) { x = p[0].coerceIn(0f, 1f); y = p[1].coerceIn(0f, 1f) }
 }

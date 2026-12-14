@@ -307,7 +307,7 @@ private fun EpisodeRow(ep: AnimeEp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier.fillMaxWidth().alpha(if (ep.unaired) 0.45f else 1f).clip(shape)
-            .background(cs.surfaceContainer.copy(alpha = 0.6f))
+            .background(cs.surfaceContainerHigh.copy(alpha = 0.48f))
             .border(0.75.dp, CardBorderColor.copy(alpha = 0.08f), shape)
             .bounceClick(Haptic.CLICK, onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -142,7 +142,10 @@ private fun StreamsFullScreen(
             // Nothing playable, or the viewer asked to choose: show the list (the search so far is cached, so it carries on).
             manual = true
         }
-        data.streamsFlow(req.type, req.id, title, req.episode).collect { all -> streams = all.filter { lang.matches(it, title.name, title.kind == Kind.ANIME || req.type == "anime") } }
+        data.streamsFlow(req.type, req.id, title, req.episode).collect { all ->
+            // Nothing is hidden: streams tagged with the chosen language come first, the rest (often untagged) follow.
+            streams = all.sortedByDescending { lang.matches(it, title.name, title.kind == Kind.ANIME || req.type == "anime") }
+        }
         done = true
     }
     LaunchedEffect(title.key, data.tmdbKey) {
@@ -307,7 +310,10 @@ fun StreamPickerContent(
 
     LaunchedEffect(req) {
         launch { subs = runCatching { data.subtitlesFor(req.type, req.id) }.getOrDefault(emptyList()) }
-        data.streamsFlow(req.type, req.id, title, req.episode).collect { all -> streams = all.filter { lang.matches(it, title.name, title.kind == Kind.ANIME || req.type == "anime") } }
+        data.streamsFlow(req.type, req.id, title, req.episode).collect { all ->
+            // Nothing is hidden: streams tagged with the chosen language come first, the rest (often untagged) follow.
+            streams = all.sortedByDescending { lang.matches(it, title.name, title.kind == Kind.ANIME || req.type == "anime") }
+        }
         done = true
     }
 

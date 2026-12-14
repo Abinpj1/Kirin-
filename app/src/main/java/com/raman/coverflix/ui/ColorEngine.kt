@@ -48,13 +48,34 @@ class ThemePreset(val id: String, val label: String, val seed: Color)
 
 val ThemePresets: List<ThemePreset> = listOf(
     ThemePreset("reikai", "Reikai", ReikaiRed),
-    ThemePreset("ocean", "Ocean", Color(0xFF0B6BCB)),
-    ThemePreset("mint", "Mint", Color(0xFF00897B)),
-    ThemePreset("forest", "Forest", Color(0xFF2E7D32)),
-    ThemePreset("amber", "Amber", Color(0xFFF2A900)),
-    ThemePreset("sunset", "Sunset", Color(0xFFE8590C)),
-    ThemePreset("rose", "Rose", Color(0xFFC2185B)),
-    ThemePreset("slate", "Slate", Color(0xFF5C6F7B)),
+    ThemePreset("mono", "Mono", Color(0xFFF2F2F3)),
+    ThemePreset("violet", "Violet", Color(0xFFA78BFA)),
+    ThemePreset("indigo", "Indigo", Color(0xFF818CF8)),
+    ThemePreset("sky", "Sky", Color(0xFF38BDF8)),
+    ThemePreset("emerald", "Emerald", Color(0xFF34D399)),
+    ThemePreset("amber", "Amber", Color(0xFFFBBF24)),
+    ThemePreset("ember", "Ember", Color(0xFFFB923C)),
+    ThemePreset("rose", "Rose", Color(0xFFFB7185)),
+    ThemePreset("lime", "Lime", Color(0xFFA4C400)),
+    ThemePreset("green", "Green", Color(0xFF60A917)),
+    ThemePreset("retro-emerald", "Retro Emerald", Color(0xFF008A00)),
+    ThemePreset("teal", "Teal", Color(0xFF00ABA9)),
+    ThemePreset("cyan", "Cyan", Color(0xFF1BA1E2)),
+    ThemePreset("cobalt", "Cobalt", Color(0xFF0050EF)),
+    ThemePreset("retro-indigo", "Retro Indigo", Color(0xFF6A00FF)),
+    ThemePreset("retro-violet", "Retro Violet", Color(0xFFAA00FF)),
+    ThemePreset("pink", "Pink", Color(0xFFF472D0)),
+    ThemePreset("magenta", "Magenta", Color(0xFFD80073)),
+    ThemePreset("crimson", "Crimson", Color(0xFFA20025)),
+    ThemePreset("red", "Red", Color(0xFFE51400)),
+    ThemePreset("orange", "Orange", Color(0xFFFA6800)),
+    ThemePreset("retro-amber", "Retro Amber", Color(0xFFF0A30A)),
+    ThemePreset("yellow", "Yellow", Color(0xFFE3C800)),
+    ThemePreset("brown", "Brown", Color(0xFF825A2C)),
+    ThemePreset("olive", "Olive", Color(0xFF6D8764)),
+    ThemePreset("steel", "Steel", Color(0xFF647687)),
+    ThemePreset("mauve", "Mauve", Color(0xFF76608A)),
+    ThemePreset("taupe", "Taupe", Color(0xFF87794E)),
 )
 
 enum class ThemeChoice(val label: String) {
@@ -178,10 +199,10 @@ private fun ColorScheme.withLadderRoles(l: SurfaceLadder): ColorScheme = copy(
 )
 
 private val NeutralDark = SurfaceLadder(
-    bg = Color(0xFF0E0F13), lowest = Color(0xFF0A0B0E), low = Color(0xFF14151A), container = Color(0xFF1A1B21),
-    high = Color(0xFF22232A), highest = Color(0xFF2B2D35),
-    outline = Color(0xFF5A5D69), outlineVariant = Color(0xFF2E3039),
-    onSurface = Color(0xFFF1F1F4), onSurfaceVariant = Color(0xFFA8AAB5), surfaceVariant = Color(0xFF22232A)
+    bg = Color(0xFF131419), lowest = Color(0xFF0E0F13), low = Color(0xFF1A1B21), container = Color(0xFF202229),
+    high = Color(0xFF292B33), highest = Color(0xFF333640),
+    outline = Color(0xFF626571), outlineVariant = Color(0xFF363944),
+    onSurface = Color(0xFFF1F1F4), onSurfaceVariant = Color(0xFFADAFBA), surfaceVariant = Color(0xFF292B33)
 )
 private val NeutralAmoled = SurfaceLadder(
     bg = Color.Black, lowest = Color.Black, low = Color(0xFF0D0D10), container = Color(0xFF151518),

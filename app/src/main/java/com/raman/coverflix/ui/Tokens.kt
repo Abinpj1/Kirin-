@@ -29,7 +29,7 @@ object FlixDims {
     val accentBarWidth = 3.dp
     val accentBarHeight = 18.dp
 
-    val navHeight = 80.dp
+    val navHeight = 72.dp
     val navRadius = 44.dp
     val navSidePad = 18.dp
 

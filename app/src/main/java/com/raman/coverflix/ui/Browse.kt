@@ -160,7 +160,7 @@ fun AnimeScreen(
     onCollection: (MediaCollection) -> Unit, onAccounts: () -> Unit, onDownloads: () -> Unit = {},
     onResume: (Title) -> Unit = onOpen, onSchedule: () -> Unit = {}
 ) {
-    LaunchedEffect(Unit) { data.loadAnime() }
+    LaunchedEffect(Unit) { data.loadAnime(); data.autoSync() } // pull the latest AniList / MyAnimeList lists (throttled)
     val genres = remember { com.raman.coverflix.data.Feeds.animeGenres }
     val hero = data.animeHero
     val pager = rememberPagerState(pageCount = { hero.size })
@@ -179,31 +179,14 @@ fun AnimeScreen(
             },
             hero = { h, stretch, off -> HeroPager(hero, h, stretch, off, pager, data, onOpen, preferPoster = true) }
         ) {
-            val watchingStatuses = setOf(ListStatus.WATCHING, ListStatus.REWATCHING)
-            // One list per service when both are signed in; a single list otherwise.
-            val aniWatching = data.library.filter { it.fromAni && it.status in watchingStatuses }
-            val malWatching = data.library.filter { it.fromMal && it.status in watchingStatuses }
+            // Planning lists stay per service; "Continue watching" is one shared list.
             val aniPlanning = data.library.filter { it.fromAni && it.status == ListStatus.PLANNING }
             val malPlanning = data.library.filter { it.fromMal && it.status == ListStatus.PLANNING }
             if (!data.trackerConnected) item(key = "connect") { ConnectAnimeCard(data, onAccounts) }
             item(key = "schedule") { ScheduleBanner(onSchedule) }
-            listOf(
-                Triple("AniList", aniWatching, aniPlanning),
-                Triple("MyAnimeList", malWatching, malPlanning)
-            ).forEach { (service, watching, planning) ->
-                if (watching.isNotEmpty()) item(key = "watching-$service") {
-                    Column(Modifier.padding(top = FlixDims.sectionGap)) {
-                        SectionHeaderRow("Continue watching · $service")
-                        LazyRow(contentPadding = PaddingValues(horizontal = FlixDims.screenPad), horizontalArrangement = Arrangement.spacedBy(FlixDims.cardGap)) {
-                            items(watching.distinctBy { it.title.key }.take(20), key = { it.title.key }) { e ->
-                                LandscapeCard(
-                                    e.title, { onResume(e.title) }, progress = e.fraction,
-                                    caption = if (e.total > 0) "Episode ${e.progress} of ${e.total}" else "Episode ${e.progress}"
-                                )
-                            }
-                        }
-                    }
-                }
+            val continuing = continueItems(data, ContinueScope.ANIME)
+            if (continuing.isNotEmpty()) item(key = "continue") { ContinueRow(continuing, data, ContinueScope.ANIME, onResume) }
+            listOf("AniList" to aniPlanning, "MyAnimeList" to malPlanning).forEach { (service, planning) ->
                 if (planning.isNotEmpty()) item(key = "planning-$service") {
                     SectionRow(
                         "Plan to watch · $service", planning.take(24).map { it.title }, onOpen,

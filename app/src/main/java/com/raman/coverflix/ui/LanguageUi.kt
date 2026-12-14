@@ -50,49 +50,6 @@ fun languageSummary(): String {
     return if (tag.isBlank()) "System default" else AppLanguages.find(tag)?.native ?: tag
 }
 
-/**
- * First launch, before the tutorial: pick the app language. Names are written in their own language so anyone can
- * find theirs. Continue saves the choice and restarts the screen in that language when it differs from what is showing.
- */
-@Composable
-fun LanguageSelectScreen() {
-    val cs = MaterialTheme.colorScheme
-    val ctx = LocalContext.current
-    var sel by remember { mutableStateOf("") }   // "" = follow the phone
-    Column(Modifier.fillMaxSize().background(cs.background).statusBarsPadding().navigationBarsPadding()) {
-        Column(Modifier.fillMaxWidth().padding(top = 24.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.ic_mascot), null, Modifier.size(128.dp))
-            Text(
-                "Choose your language", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Black, textAlign = TextAlign.Center
-            )
-            Text(
-                "You can change it any time in Settings.", Modifier.padding(top = 4.dp), color = cs.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center
-            )
-        }
-        LazyColumn(
-            Modifier.weight(1f).padding(top = 16.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            item(key = "system") {
-                DialogOption(
-                    "System default", sel.isBlank(), { sel = "" },
-                    subtitle = Lang.current(ctx).native, icon = Ti.Language
-                )
-            }
-            items(AppLanguages.all, key = { it.tag }) { l ->
-                DialogOption(l.native, sel == l.tag, { sel = l.tag }, subtitle = l.english.takeIf { it != l.native })
-            }
-        }
-        BouncyButton(
-            "Continue", null, { applyLanguage(ctx, sel) },
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)
-        )
-    }
-}
-
 /** Settings → Language. Picking one restarts the screen so every string reloads. */
 @Composable
 fun LanguageDialog(onDismiss: () -> Unit) {
