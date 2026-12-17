@@ -54,6 +54,24 @@ class MangaHost private constructor(private val app: Context) {
 
     private var startupDone = false
 
+    /** Why an extension file could not start, by file name. Shown on the Sources page so a failure is never silent. */
+    private val loadErrors = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun problems(): List<String> = loadErrors.map { "${it.key.substringBefore('@')}: ${it.value}" }
+
+    private fun fail(file: File, why: String): List<MangaSourceRef>? {
+        loadErrors[file.name] = why
+        Log.w(TAG, "${file.name}: $why")
+        return null
+    }
+
+    /** Forget everything that was loaded and start every installed extension again. */
+    suspend fun reloadAll() {
+        withContext(Dispatchers.IO) {
+            synchronized(loaded) { loaded.clear(); snapshot = emptyList(); loadErrors.clear(); startupDone = false }
+        }
+        ensureLoaded()
+    }
+
     suspend fun ensureLoaded() = withContext(Dispatchers.IO) {
         synchronized(loaded) {
             if (!startupDone) {
@@ -89,7 +107,7 @@ class MangaHost private constructor(private val app: Context) {
                 synchronized(loaded) {
                     if (load(target) == null) {
                         target.setWritable(true); target.delete()
-                        error("${ext.name} couldn’t be loaded")
+                        error("${ext.name} couldn’t be loaded: ${loadErrors[target.name] ?: "unknown reason"}")
                     }
                 }
             } finally {
@@ -135,12 +153,12 @@ class MangaHost private constructor(private val app: Context) {
         loaded[file.absolutePath]?.let { return it }
         return try {
             if (file.canWrite()) file.setReadOnly() // Android 14+ refuses to load writable code
-            val info = archiveInfo(file) ?: return null
-            if (info.reqFeatures.orEmpty().none { it.name == "tachiyomi.extension" }) return null
-            val meta = info.applicationInfo?.metaData ?: return null
+            val info = archiveInfo(file) ?: return fail(file, "Android could not read the extension file")
+            if (info.reqFeatures.orEmpty().none { it.name == "tachiyomi.extension" }) return fail(file, "not a Mihon / Tachiyomi extension")
+            val meta = info.applicationInfo?.metaData ?: return fail(file, "the extension has no metadata")
             val lib = meta.getFloat("tachiyomix.extensionLib").takeIf { it > 0f }?.toString()?.toDoubleOrNull()
-                ?: info.versionName?.substringBeforeLast('.')?.toDoubleOrNull() ?: return null
-            if (lib < 1.4 || lib > 1.7) return null
+                ?: info.versionName?.substringBeforeLast('.')?.toDoubleOrNull() ?: return fail(file, "could not read the extension version")
+            if (lib < 1.4 || lib > 1.7) return fail(file, "extension version $lib is not supported (Reikai supports 1.4 to 1.7)")
             val name = meta.getString("tachiyomix.name")
                 ?: info.applicationInfo?.loadLabel(app.packageManager)?.toString()?.removePrefix("Tachiyomi: ")
                 ?: info.packageName
@@ -156,15 +174,21 @@ class MangaHost private constructor(private val app: Context) {
                             is Source -> listOf(obj)
                             else -> emptyList()
                         }
-                    }.onFailure { Log.w(TAG, "can't create $cn", it) }.getOrDefault(emptyList())
+                    }.onFailure {
+                        Log.w(TAG, "can't create $cn", it)
+                        val root = generateSequence<Throwable>(it) { t -> t.cause }.last()
+                        loadErrors[file.name] = "could not start $cn: ${root.javaClass.simpleName}: ${root.message}"
+                    }.getOrDefault(emptyList())
                 }
                 .map { MangaSourceRef(info.packageName, name, nsfw, it) }
-            if (refs.isEmpty()) null else refs.also {
+            if (refs.isEmpty()) { if (file.name !in loadErrors) loadErrors[file.name] = "it registered no sources"; null } else refs.also {
+                loadErrors.remove(file.name)
                 loaded[file.absolutePath] = it
                 snapshot = loaded.values.flatten()
             }
         } catch (t: Throwable) {
             Log.w(TAG, "load failed for ${file.name}", t)
+            loadErrors[file.name] = "${t.javaClass.simpleName}: ${t.message}"
             null
         }
     }
