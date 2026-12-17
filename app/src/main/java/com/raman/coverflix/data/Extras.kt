@@ -1,0 +1,38 @@
+package com.raman.coverflix.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Two small settings added on top of Reikai: hide the "Who's watching?" screen, and the M3U playlist link. */
+object Extras {
+    private lateinit var sp: SharedPreferences
+    private lateinit var hide: MutableState<Boolean>
+    private lateinit var link: MutableState<String>
+
+    /** Safe to call many times. Must run before the first read. */
+    fun init(c: Context) {
+        if (::sp.isInitialized) return
+        sp = c.applicationContext.getSharedPreferences("reikai_extras", Context.MODE_PRIVATE)
+        hide = mutableStateOf(sp.getBoolean("hidePicker", false))
+        link = mutableStateOf(sp.getString("m3uUrl", "") ?: "")
+    }
+
+    /** True = skip the profile picker when the app opens. */
+    var hidePicker: Boolean
+        get() = hide.value
+        set(v) { hide.value = v; sp.edit().putBoolean("hidePicker", v).apply() }
+
+    /** The saved M3U playlist link (empty = none). */
+    var m3uUrl: String
+        get() = link.value
+        set(v) { link.value = v; sp.edit().putString("m3uUrl", v).apply() }
+}
+
+/** The Live TV page asks the app to play a channel here; App.kt picks it up and starts the normal player. */
+object LivePlay {
+    var pending by mutableStateOf<Pair<String, String>?>(null)
+}
