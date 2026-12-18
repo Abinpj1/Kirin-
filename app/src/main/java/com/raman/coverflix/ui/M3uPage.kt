@@ -109,7 +109,7 @@ internal fun M3uPage(onBack: () -> Unit) {
             if (shown.isEmpty()) item { Note("No channel matches that.") }
             rowItems(shown) { ch ->
                 Row(
-                    Modifier.fillMaxWidth().bounceClick { LivePlay.pending = ch.url to ch.name }.flixCard().padding(12.dp),
+                    Modifier.fillMaxWidth().bounceClick { LivePlay.pending = LivePlay.Request(ch.url, ch.name, ch.headers) }.flixCard().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (ch.logo.isNotBlank()) AsyncImage(ch.logo, null, Modifier.size(40.dp), contentScale = ContentScale.Fit)

@@ -549,7 +549,12 @@ private fun NoSourcesInfo(data: AppData) {
     if (installed == 0) lines.add("No extension is installed yet. Open Extensions, add a repository and install one.")
     else if (all.isEmpty()) lines.add("$installed extension(s) installed, but none of them started.")
     else lines.add("${all.size} source(s) are loaded, but all of them are hidden:")
-    if (hiddenAdult > 0) lines.add("• $hiddenAdult hidden because they are 18+. Turn on \u201CShow 18+ sources\u201D in Manga settings, and 18+ content in Security.")
+    if (hiddenAdult > 0) {
+        val todo = ArrayList<String>()
+        if (!MangaPrefs.showNsfw) todo.add("turn on \u201CShow 18+ sources\u201D in Settings \u2192 Manga settings \u2192 Browse")
+        if (!data.adultUnlocked) todo.add("turn on 18+ content in Settings \u2192 Security")
+        lines.add("• $hiddenAdult hidden because they are 18+. To show them: " + todo.joinToString(" and "))
+    }
     if (hiddenLang > 0) lines.add("• $hiddenLang hidden by the language filter. Tap \u201CReset language filter\u201D below.")
     if (hiddenOff > 0) lines.add("• $hiddenOff turned off in Manga settings \u2192 Enabled sources.")
     problems.forEach { lines.add("• $it") }

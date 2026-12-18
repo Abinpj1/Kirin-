@@ -286,7 +286,12 @@ fun CoverFlixApp() {
     val liveReq = com.raman.coverflix.data.LivePlay.pending
     LaunchedEffect(liveReq) {
         if (liveReq != null) {
-            play(liveReq.first, liveReq.second, null)
+            // The playlist's own headers (User-Agent, Referer ...) travel with the stream, like in any IPTV player.
+            val live = com.raman.coverflix.data.PlayCtx(
+                com.raman.coverflix.data.Title("live:" + liveReq.url, com.raman.coverflix.data.Kind.MOVIE, liveReq.name),
+                liveReq.url, liveReq.name, liveReq.headers
+            )
+            play(liveReq.url, liveReq.name, live)
             com.raman.coverflix.data.LivePlay.pending = null
         }
     }
