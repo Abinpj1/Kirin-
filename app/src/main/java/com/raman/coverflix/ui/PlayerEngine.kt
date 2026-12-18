@@ -63,16 +63,19 @@ object PlayerEngine {
 
     private fun dataSourceFactory(context: Context, url: String, ctx: PlayCtx?): DataSource.Factory {
         val headers = ctx?.headers.orEmpty()
+        // Live TV from the M3U page carries a context only so its headers travel along. It must never be cached:
+        // a cached live playlist goes stale and the picture freezes or stays black.
+        val live = ctx?.title?.id?.startsWith("live:") == true
         val http = OkHttpDataSource.Factory(PlaybackNet.client)
             .apply { if (headers.none { it.key.equals("User-Agent", true) }) setUserAgent(PlaybackNet.UA) }
             .setDefaultRequestProperties(headers)
         val upstream = DefaultDataSource.Factory(context, http)
         // Cache only on-demand video. The local torrent server is already on disk, and live streams have no ctx.
-        val disk = if (ctx != null && !isLoopback(url)) diskCache(context) else null
+        val disk = if (ctx != null && !live && !isLoopback(url)) diskCache(context) else null
         val streamed: DataSource.Factory = if (disk == null) upstream
         else CacheDataSource.Factory().setCache(disk).setUpstreamDataSourceFactory(upstream)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        if (ctx == null || isLoopback(url)) return streamed
+        if (ctx == null || live || isLoopback(url)) return streamed
         // Downloaded media is read first (read-only), so it plays offline.
         return CacheDataSource.Factory().setCache(DownloadStore.cache(context)).setUpstreamDataSourceFactory(streamed)
             .setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
