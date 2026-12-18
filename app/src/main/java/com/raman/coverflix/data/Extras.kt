@@ -12,6 +12,7 @@ object Extras {
     private lateinit var sp: SharedPreferences
     private lateinit var hide: MutableState<Boolean>
     private lateinit var link: MutableState<String>
+    private lateinit var lastManga: MutableState<Long>
 
     /** Safe to call many times. Must run before the first read. */
     fun init(c: Context) {
@@ -19,12 +20,18 @@ object Extras {
         sp = c.applicationContext.getSharedPreferences("reikai_extras", Context.MODE_PRIVATE)
         hide = mutableStateOf(sp.getBoolean("hidePicker", false))
         link = mutableStateOf(sp.getString("m3uUrl", "") ?: "")
+        lastManga = mutableStateOf(sp.getLong("lastMangaSource", 0L))
     }
 
     /** True = skip the profile picker when the app opens. */
     var hidePicker: Boolean
         get() = hide.value
         set(v) { hide.value = v; sp.edit().putBoolean("hidePicker", v).apply() }
+
+    /** The manga source that was open last. The Manga tab opens straight into it. */
+    var lastMangaSource: Long
+        get() = lastManga.value
+        set(v) { lastManga.value = v; sp.edit().putLong("lastMangaSource", v).apply() }
 
     /** The saved M3U playlist link (empty = none). */
     var m3uUrl: String
