@@ -10,6 +10,9 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -62,7 +65,8 @@ object PlayerEngine {
     private fun isLoopback(url: String) = url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")
 
     private fun dataSourceFactory(context: Context, url: String, ctx: PlayCtx?): DataSource.Factory {
-        val headers = ctx?.headers.orEmpty()
+        // The ClearKey licence rides along in the headers map but must never be sent to a server.
+        val headers = ctx?.headers.orEmpty().filterKeys { !it.equals(com.raman.coverflix.data.M3u.CLEARKEY_HEADER, true) }
         // Live TV from the M3U page carries a context only so its headers travel along. It must never be cached:
         // a cached live playlist goes stale and the picture freezes or stays black.
         val live = ctx?.title?.id?.startsWith("live:") == true
@@ -116,6 +120,14 @@ object PlayerEngine {
         val sources = DefaultMediaSourceFactory(context)
             .setDataSourceFactory(dataSourceFactory(context, url, ctx))
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+        // Encrypted live channels (ClearKey keys listed in the M3U playlist): decrypt locally with those keys.
+        ctx?.headers?.entries?.firstOrNull { it.key.equals(com.raman.coverflix.data.M3u.CLEARKEY_HEADER, true) }?.value?.let { license ->
+            val drm = DefaultDrmSessionManager.Builder()
+                .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                .setMultiSession(true)
+                .build(LocalMediaDrmCallback(license.toByteArray()))
+            sources.setDrmSessionManagerProvider { drm }
+        }
         return ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(sources)
             .setTrackSelector(selector)
