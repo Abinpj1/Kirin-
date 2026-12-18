@@ -181,7 +181,7 @@ class MangaHost private constructor(private val app: Context) {
                     }.getOrDefault(emptyList())
                 }
                 .map { MangaSourceRef(info.packageName, name, nsfw, it) }
-            if (refs.isEmpty()) { if (file.name !in loadErrors) loadErrors[file.name] = "it registered no sources"; null } else refs.also {
+            if (refs.isEmpty()) { if (!loadErrors.containsKey(file.name)) loadErrors[file.name] = "it registered no sources"; null } else refs.also {
                 loadErrors.remove(file.name)
                 loaded[file.absolutePath] = it
                 snapshot = loaded.values.flatten()
