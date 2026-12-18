@@ -13,6 +13,7 @@ object Extras {
     private lateinit var hide: MutableState<Boolean>
     private lateinit var link: MutableState<String>
     private lateinit var lastManga: MutableState<Long>
+    private lateinit var skipLang: MutableState<Boolean>
 
     /** Safe to call many times. Must run before the first read. */
     fun init(c: Context) {
@@ -21,12 +22,18 @@ object Extras {
         hide = mutableStateOf(sp.getBoolean("hidePicker", false))
         link = mutableStateOf(sp.getString("m3uUrl", "") ?: "")
         lastManga = mutableStateOf(sp.getLong("lastMangaSource", 0L))
+        skipLang = mutableStateOf(sp.getBoolean("skipLanguagePrompt", false))
     }
 
     /** True = skip the profile picker when the app opens. */
     var hidePicker: Boolean
         get() = hide.value
         set(v) { hide.value = v; sp.edit().putBoolean("hidePicker", v).apply() }
+
+    /** True = pressing play does not ask for an audio language first ("Any language" is used). */
+    var skipLanguagePrompt: Boolean
+        get() = skipLang.value
+        set(v) { skipLang.value = v; sp.edit().putBoolean("skipLanguagePrompt", v).apply() }
 
     /** The manga source that was open last. The Manga tab opens straight into it. */
     var lastMangaSource: Long
