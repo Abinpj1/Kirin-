@@ -615,10 +615,10 @@ private fun ExoPlayback(
                 val video = t.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
                 fun kinds(g: List<Tracks.Group>) = g.mapNotNull { it.mediaTrackGroup.getFormat(0).sampleMimeType }.distinct().joinToString()
                 if (video.isNotEmpty() && video.none { it.isSupported }) {
-                    Toast.makeText(context, "This stream’s video can’t be decoded on this phone (${kinds(video)})", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "No video decoder: ${kinds(video)}", Toast.LENGTH_LONG).show()
                 }
                 if (audio.isNotEmpty() && audio.none { it.isSupported }) {
-                    Toast.makeText(context, "This stream’s audio can’t be decoded on this phone (${kinds(audio)})", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "No audio decoder: ${kinds(audio)}", Toast.LENGTH_LONG).show()
                     failoverKeepingPosition("has no audio this phone can play")
                 }
             }
