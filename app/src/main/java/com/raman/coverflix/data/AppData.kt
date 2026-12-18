@@ -493,6 +493,7 @@ class AppData(private val prefs: Prefs) {
 
     fun saveProgress(ctx: PlayCtx, url: String, pos: Long, dur: Long) {
         if (dur <= 0 || pos < 15_000) return
+        if (ctx.title.id.startsWith("live:")) return // Live TV channels are not "continue watching"
         // Keep only one entry per title (the latest episode), drop it once it is basically finished.
         progress.removeAll { it.title.key == ctx.title.key }
         if (pos.toFloat() / dur < 0.93f) {

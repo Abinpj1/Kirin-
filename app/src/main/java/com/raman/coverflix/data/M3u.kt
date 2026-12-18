@@ -42,6 +42,27 @@ object M3u {
         list
     }
 
+    /** Name of the private header that carries a ClearKey licence to the player. It is never sent over the network. */
+    const val CLEARKEY_HEADER = "X-Reikai-ClearKey"
+
+    private fun b64(hex: String): String? {
+        if (hex.length % 2 != 0 || !hex.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
+        val bytes = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+        return android.util.Base64.encodeToString(bytes, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+    }
+
+    /** "kidHex:keyHex" (several separated by commas) or a ready-made {"keys":[...]} JSON, turned into a ClearKey licence. */
+    private fun clearKeyJson(text: String): String? {
+        val t = text.trim()
+        if (t.startsWith("{") && t.contains("\"keys\"")) return t
+        val keys = t.split(',').mapNotNull { part ->
+            val kid = b64(part.substringBefore(':').trim()) ?: return@mapNotNull null
+            val key = b64(part.substringAfter(':', "").trim()) ?: return@mapNotNull null
+            "{\"kty\":\"oct\",\"k\":\"$key\",\"kid\":\"$kid\"}"
+        }
+        return if (keys.isEmpty()) null else "{\"keys\":[" + keys.joinToString(",") + "],\"type\":\"temporary\"}"
+    }
+
     private fun decode(v: String) = runCatching { java.net.URLDecoder.decode(v, "UTF-8") }.getOrDefault(v)
 
     /** "User-Agent=x&Referer=y" (also what follows a "|" after a stream link). */
@@ -90,6 +111,8 @@ object M3u {
                 line.startsWith("#KODIPROP:", true) -> {
                     val body = line.substringAfter(':')
                     if (body.startsWith("inputstream.adaptive.stream_headers=", true)) pairs(body.substringAfter('='), headers)
+                    if (body.startsWith("inputstream.adaptive.license_key=", true))
+                        clearKeyJson(body.substringAfter('='))?.let { headers[CLEARKEY_HEADER] = it }
                 }
                 line.startsWith("#") -> Unit
                 else -> {
