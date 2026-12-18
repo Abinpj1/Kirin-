@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raman.coverflix.data.AppData
+import com.raman.coverflix.data.Extras
 import com.raman.coverflix.data.AniList
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -150,6 +151,7 @@ fun ProfileScreen(
             p == "sources" -> SourcesPage(data, back) { ProfileNav.page = it }
             p == "streaming" -> StreamingPage(data, back)
             p == "manga" -> MangaSettingsPage(data, back)
+            p == "m3u" -> M3uPage(back)
             p == "manga_sources" -> MangaSourcesPage(data, onManga, back)
             p == "manga_extensions" -> MangaExtensionsScreen(data, back)
             p == "data" -> DataPage(data, back)
@@ -207,7 +209,11 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
                     SettingItem(
                         Ti.Language, "Language", "Choose the language Reikai is shown in",
                         value = languageSummary()
-                    ) { languageDialog = true }
+                    ) { languageDialog = true },
+                    SettingItem(
+                        Ti.User, "Hide profile picker", "Skip \u201CWho\u2019s watching?\u201D when the app opens",
+                        value = if (Extras.hidePicker) "On" else "Off", chevron = false
+                    ) { Extras.hidePicker = !Extras.hidePicker }
                 ),
                 top = 24.dp, horizontal = 0.dp
             )
@@ -221,6 +227,7 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
                 top = 24.dp, horizontal = 0.dp
             )
             NotifyPrefs.init(ctx)
+            Extras.init(ctx)
             SettingsGroup(
                 "Stay in the loop",
                 listOf(
@@ -248,6 +255,16 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
                         Ti.Puzzle, "Sources", "CloudStream, Aniyomi, Nuvio and Stremio",
                         value = (data.addons.size + data.csRepos.size + data.aniRepos.size + data.nuvioRepos.size).takeIf { it > 0 }?.toString()
                     ) { onPage("sources") }
+                ),
+                top = 24.dp, horizontal = 0.dp
+            )
+            SettingsGroup(
+                "Live TV",
+                listOf(
+                    SettingItem(
+                        Ti.DeviceTv, "Live TV (M3U)", "Paste your playlist link and watch your channels",
+                        value = if (Extras.m3uUrl.isNotBlank()) "On" else null
+                    ) { onPage("m3u") }
                 ),
                 top = 24.dp, horizontal = 0.dp
             )

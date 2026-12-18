@@ -181,6 +181,7 @@ private val tabs = listOf(
 @Composable
 fun CoverFlixApp() {
     val ctx = LocalContext.current
+    com.raman.coverflix.data.Extras.init(ctx)
     val data = remember { AppData(Prefs(ctx.applicationContext)) }
     remember { DownloadFolder.init(ctx) }
     val haze = rememberHazeState()
@@ -190,7 +191,9 @@ fun CoverFlixApp() {
     var cold by remember { mutableStateOf(if (live == null) PlaybackSession.load(ctx.applicationContext).takeIf { data.onboarded } else null) }
     // "Who's watching?" is the first thing you see on every launch, like other streaming apps (survives rotation).
     // Coming back to a live process skips it (the profile lock below still asks again after the chosen time away).
-    var picking by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(live == null) }
+    // Settings -> "Hide profile picker": skip it, unless this profile has a PIN lock (then the PIN is still asked).
+    val skipPicker = com.raman.coverflix.data.Extras.hidePicker && data.onboarded && !data.activeProfile.locked
+    var picking by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(live == null && !skipPicker) }
     // First launch ever: full-screen tutorial + profile creation instead of the picker.
     var onboarding by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!data.onboarded) }
     // Boot animation plays once per launch on top of everything; the app is already composed underneath it.
@@ -277,6 +280,14 @@ fun CoverFlixApp() {
             tab = if (openReq.kind == com.raman.coverflix.data.Kind.ANIME) 1 else 0
             open(openReq)
             OpenRequest.pending = null
+        }
+    }
+    // Live TV (Settings -> Live TV): a tapped channel starts in the normal player, same as a movie or an episode.
+    val liveReq = com.raman.coverflix.data.LivePlay.pending
+    LaunchedEffect(liveReq) {
+        if (liveReq != null) {
+            play(liveReq.first, liveReq.second, null)
+            com.raman.coverflix.data.LivePlay.pending = null
         }
     }
     // Ask once for permission to post release / trending / airing alerts, after the first screens are out of the way.

@@ -93,7 +93,7 @@ fun SourcesList(data: AppData, open: (MangaRoute) -> Unit) {
                 BouncyButton("Extensions", Ti.Puzzle, { open(MangaRoute.Extensions) }, Modifier.weight(1f), filled = false)
             }
         }
-        if (sources.isEmpty()) item { Note("No sources yet. Open Extensions, add a repository and install one.") }
+        if (sources.isEmpty()) item { NoSourcesInfo(data) }
         items(sources, key = { "${it.pkg}:${it.source.id}" }) { ref ->
             val id = ref.source.id.toString()
             val pinned = id in MangaPrefs.pinnedSources
@@ -527,5 +527,37 @@ private fun PreferenceRow(p: Preference, changed: () -> Unit) {
             FlixChip("Save", text != p.text.orEmpty(), { accept(text) { p.text = text } })
         }
         else -> DialogSection(title)
+    }
+}
+
+
+/** "No sources yet", but with the real reason: nothing installed, an extension that failed to start, or a filter hiding them. */
+@Composable
+private fun NoSourcesInfo(data: AppData) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val host = MangaHost.get(ctx)
+    host.version // re-read after a reload
+    val all = host.sources()
+    val installed = host.installed().size
+    val problems = host.problems()
+    val hiddenAdult = all.count { it.nsfw && !nsfwAllowed(data) }
+    val langs = MangaPrefs.languages
+    val hiddenLang = all.count { r -> !(langs.isEmpty() || r.source.language in langs || r.source.language == "mul") }
+    val hiddenOff = all.count { it.source.id.toString() in MangaPrefs.disabledSources }
+    val lines = ArrayList<String>()
+    if (installed == 0) lines.add("No extension is installed yet. Open Extensions, add a repository and install one.")
+    else if (all.isEmpty()) lines.add("$installed extension(s) installed, but none of them started.")
+    else lines.add("${all.size} source(s) are loaded, but all of them are hidden:")
+    if (hiddenAdult > 0) lines.add("• $hiddenAdult hidden because they are 18+. Turn on \u201CShow 18+ sources\u201D in Manga settings, and 18+ content in Security.")
+    if (hiddenLang > 0) lines.add("• $hiddenLang hidden by the language filter. Tap \u201CReset language filter\u201D below.")
+    if (hiddenOff > 0) lines.add("• $hiddenOff turned off in Manga settings \u2192 Enabled sources.")
+    problems.forEach { lines.add("• $it") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Note(lines.joinToString("\n"))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (installed > 0) FlixChip("Reload extensions", true, { scope.launch { host.reloadAll() } })
+            if (langs.isNotEmpty()) FlixChip("Reset language filter", false, { MangaPrefs.languages = emptySet() })
+        }
     }
 }
