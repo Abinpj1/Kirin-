@@ -34,5 +34,6 @@ object Extras {
 
 /** The Live TV page asks the app to play a channel here; App.kt picks it up and starts the normal player. */
 object LivePlay {
-    var pending by mutableStateOf<Pair<String, String>?>(null)
+    class Request(val url: String, val name: String, val headers: Map<String, String>)
+    var pending by mutableStateOf<Request?>(null)
 }
