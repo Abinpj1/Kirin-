@@ -158,6 +158,7 @@ fun MangaSourceScreen(
     var categoryFor by remember { mutableStateOf<String?>(null) }
 
     suspend fun load(reset: Boolean, mine: Int) {
+        if (!reset && loading) return
         if (reset) { items.clear(); page = 1; hasNext = true }
         loading = true; error = null
         try {
@@ -183,7 +184,11 @@ fun MangaSourceScreen(
     LaunchedEffect(latest, submitted, generation) { load(true, generation) }
     val grid = rememberLazyGridState()
     val nearEnd by remember { derivedStateOf { (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= items.size - 6 } }
-    LaunchedEffect(nearEnd, loading) { if (nearEnd && !loading && hasNext && error == null && items.isNotEmpty()) load(false, generation) }
+    // The next page is started from the screen's own scope. Starting it inside this effect cancelled it at once,
+    // because load() flips `loading`, which is one of the effect's keys: the spinner stayed on and nothing loaded.
+    LaunchedEffect(nearEnd, loading) {
+        if (nearEnd && !loading && hasNext && error == null && items.isNotEmpty()) scope.launch { load(false, generation) }
+    }
 
     Column(Modifier.fillMaxSize()) {
         if (header != null) header() else MangaHeader(source.name, source.language.uppercase(), onBack) {

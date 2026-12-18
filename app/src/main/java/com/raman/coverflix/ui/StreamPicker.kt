@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raman.coverflix.data.AppData
+import com.raman.coverflix.data.Extras
 import com.raman.coverflix.data.Kind
 import com.raman.coverflix.data.Stream
 import com.raman.coverflix.data.StreamLang
@@ -77,7 +78,8 @@ fun StreamPickerSheet(
     preset: StreamLang? = null,
     onPick: (Stream, List<SubtitleTrack>, StreamLang) -> Unit
 ) {
-    var lang by remember(req) { mutableStateOf(preset) }
+    // "Skip the audio language question" (Settings -> Player): go straight to the streams with "Any language".
+    var lang by remember(req) { mutableStateOf(preset ?: if (Extras.skipLanguagePrompt) StreamLang.ANY else null) }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)

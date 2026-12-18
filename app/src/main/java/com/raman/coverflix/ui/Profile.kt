@@ -977,9 +977,14 @@ internal fun SubtitleSettingsPage(onBack: () -> Unit) {
 private fun PlayerSettingsPage(onBack: () -> Unit) {
     val p = PlayerPrefs
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    Extras.init(ctx)
     PageScaffold("Player", "How videos play and what you see", onBack) {
         item {
             Column(Modifier.fillMaxWidth().flixCard().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                SwitchRow(
+                    "Skip the audio language question", "Don\u2019t ask for a language when you press play. All streams are listed, in any language.",
+                    Extras.skipLanguagePrompt
+                ) { Extras.skipLanguagePrompt = it }
                 SwitchRow("Autoplay next episode", "Start the next one when an episode ends.", p.autoNext) { p.updateAutoNext(it) }
                 SwitchRow("Details while paused", "Show the You’re watching card after a few seconds.", p.pauseInfo) { p.updatePauseInfo(it) }
                 SwitchRow("Picture in picture", "Shrink the video into a floating window when you leave the app.", p.autoPip) { p.updateAutoPip(it) }
