@@ -1,6 +1,26 @@
 package com.raman.coverflix.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.raman.coverflix.data.Extras
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,33 +43,162 @@ import com.raman.coverflix.data.AppData
 import com.raman.coverflix.manga.*
 import kotlinx.coroutines.launch
 
-private val sections = listOf("Library", "Updates", "History", "Downloads")
+/** What the Manga tab shows: the feed of the current source, or one of the pages from the three-dot menu. */
+private const val FEED = 0
+private const val LIBRARY = 1
+private const val UPDATES = 2
+private const val HISTORY = 3
+private const val DOWNLOADS = 4
 
-/** The Manga tab. */
+/** The Manga tab: opens straight into the last used source. Library, Updates, History, Downloads and Browse sources live in the three-dot menu. */
 @Composable
 fun MangaScreen(data: AppData, gridState: LazyGridState, open: (MangaRoute) -> Unit, onSources: () -> Unit) {
     val ctx = LocalContext.current
     MangaPrefs.init(ctx)
     MangaRepos.init(ctx)
+    Extras.init(ctx)
+    val cs = MaterialTheme.colorScheme
     val profile = data.activeProfileId
+    var ready by remember { mutableStateOf(false) }
     LaunchedEffect(profile) {
         MangaStore.load(ctx, profile)
         MangaDownloads.load(ctx)
         MangaHost.get(ctx).ensureLoaded()
+        ready = true
     }
-    var section by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize()) {
-        FlixTopBar("Manga", 1f) {
-            GlassIconButton(Ti.Search, "Search manga", { open(MangaRoute.Search()) }, solid = 1f)
+    var view by rememberSaveable { mutableIntStateOf(FEED) }
+    var menu by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val sources = visibleSources(ctx, data)
+    val current = sources.firstOrNull { it.source.id == Extras.lastMangaSource } ?: sources.firstOrNull()
+    val active = LocalRouteActive.current
+    // Back closes the menu first, then returns from a page to the source feed.
+    BackHandler(enabled = active && (menu || view != FEED)) { if (menu) menu = false else view = FEED }
+
+    fun go(v: Int) { view = v; menu = false }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            FlixTopBar("Manga", 1f) {
+                GlassIconButton(Ti.Search, "Search manga", { open(MangaRoute.Search()) }, solid = 1f)
+                GlassIconButton(Ti.DotsHorizontal, "More", { menu = !menu }, solid = 1f)
+            }
+            when {
+                !ready || MangaStore.loadedProfile != profile -> Loading()
+                view == FEED && current != null -> key(current.source.id) {
+                    MangaSourceScreen(
+                        data, MangaRoute.Source(current.source.id), open, onBack = {},
+                        header = { SourceBar(current, sources.size > 1) { picking = true } },
+                        bottomPad = 150.dp
+                    )
+                }
+                view == FEED -> LibraryGrid(gridState, open, onSources)
+                else -> {
+                    SectionBar(
+                        when (view) { LIBRARY -> "Library"; UPDATES -> "Updates"; HISTORY -> "History"; else -> "Downloads" }
+                    ) { view = FEED }
+                    when (view) {
+                        LIBRARY -> LibraryGrid(gridState, open, onSources)
+                        UPDATES -> UpdatesList(open)
+                        HISTORY -> HistoryList(open)
+                        else -> DownloadsList()
+                    }
+                }
+            }
         }
-        ChipScroller { sections.forEachIndexed { i, s -> FlixChip(s, section == i, { section = i }) } }
-        if (MangaStore.loadedProfile != profile) Loading()
-        else when (section) {
-            0 -> LibraryGrid(gridState, open, onSources)
-            1 -> UpdatesList(open)
-            2 -> HistoryList(open)
-            else -> DownloadsList()
+
+        // Dim the page behind the menu; tapping it closes the menu.
+        AnimatedVisibility(menu, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menu = false }
+            )
         }
+        AnimatedVisibility(
+            menu,
+            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 58.dp, end = 14.dp),
+            enter = fadeIn(tween(160)) + scaleIn(
+                initialScale = 0.82f, transformOrigin = TransformOrigin(1f, 0f),
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f)
+            ) + expandVertically(expandFrom = Alignment.Top, animationSpec = tween(220)),
+            exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f), animationSpec = tween(130))
+        ) {
+            val shape = RoundedCornerShape(22.dp)
+            Column(
+                Modifier.width(236.dp).clip(shape).background(cs.surfaceContainerHighest).border(1.dp, cs.outlineVariant.copy(alpha = 0.5f), shape).padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (current != null) MenuRow(Ti.LayoutGrid, current.source.name, view == FEED) { go(FEED) }
+                MenuRow(Ti.Book, "Library", view == LIBRARY) { go(LIBRARY) }
+                MenuRow(Ti.Bell, "Updates", view == UPDATES) { go(UPDATES) }
+                MenuRow(Ti.History, "History", view == HISTORY) { go(HISTORY) }
+                MenuRow(Ti.Download, "Downloads", view == DOWNLOADS) { go(DOWNLOADS) }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(1.dp).background(cs.outlineVariant.copy(alpha = 0.5f)))
+                MenuRow(Ti.Puzzle, "Browse sources", false) { menu = false; onSources() }
+            }
+        }
+    }
+
+    if (picking) FlixDialog({ picking = false }, title = "Choose source", actions = { DialogButton("Close", { picking = false }, primary = true) }) {
+        sources.forEach { r ->
+            DialogOption(
+                r.source.name, r.source.id == current?.source?.id,
+                { Extras.lastMangaSource = r.source.id; view = FEED; picking = false },
+                subtitle = r.source.language.uppercase() + if (r.nsfw) " · 18+" else ""
+            )
+        }
+    }
+}
+
+/** The selected source's name, tap to switch, plus the grid / list switch. */
+@Composable
+private fun SourceBar(ref: MangaSourceRef, canSwitch: Boolean, onPick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = FlixDims.screenPad, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            Modifier.weight(1f).bounceClick { if (canSwitch) onPick() }.flixCard().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(ref.source.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    ref.source.language.uppercase() + if (ref.nsfw) " · 18+" else "",
+                    color = cs.mutedText, style = MaterialTheme.typography.labelSmall
+                )
+            }
+            if (canSwitch) Icon(Ti.ChevronDown, "Switch source", tint = cs.mutedText)
+        }
+        GlassIconButton(Ti.LayoutGrid, "Grid or list", { MangaPrefs.browseList = !MangaPrefs.browseList }, solid = 1f)
+    }
+}
+
+/** Title row of a page opened from the menu, with a way back to the feed. */
+@Composable
+private fun SectionBar(title: String, onBack: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = FlixDims.screenPad, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        GlassIconButton(Ti.ArrowLeft, "Back to source", onBack, solid = 1f)
+        Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun MenuRow(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val tint = if (selected) cs.primary else cs.onSurface
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(if (selected) cs.primary.copy(alpha = 0.16f) else Color.Transparent)
+            .bounceClick(onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = tint)
+        Text(label, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

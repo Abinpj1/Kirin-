@@ -28,6 +28,7 @@ import androidx.preference.PreferenceManager
 import androidx.preference.TwoStatePreference
 import coil.compose.AsyncImage
 import com.raman.coverflix.data.AppData
+import com.raman.coverflix.data.Extras
 import com.raman.coverflix.manga.*
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
@@ -48,7 +49,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** NSFW sources need both the manga switch and the profile's 18+ unlock. */
 private fun nsfwAllowed(data: AppData) = MangaPrefs.showNsfw && data.adultUnlocked
 
-private fun visibleSources(c: Context, data: AppData): List<MangaSourceRef> {
+internal fun visibleSources(c: Context, data: AppData): List<MangaSourceRef> {
     val host = MangaHost.get(c)
     host.version // subscribe
     val langs = MangaPrefs.languages
@@ -124,7 +125,12 @@ private fun openManga(source: Long, s: SManga): String {
 
 /** One source: popular / latest / search with the source's own filters. */
 @Composable
-fun MangaSourceScreen(data: AppData, route: MangaRoute.Source, open: (MangaRoute) -> Unit, onBack: () -> Unit) {
+fun MangaSourceScreen(
+    data: AppData, route: MangaRoute.Source, open: (MangaRoute) -> Unit, onBack: () -> Unit,
+    /** Set when the feed sits inside the Manga tab: replaces the page header, which has a back button. */
+    header: (@Composable () -> Unit)? = null,
+    bottomPad: androidx.compose.ui.unit.Dp = 40.dp
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val host = MangaHost.get(ctx)
@@ -135,6 +141,8 @@ fun MangaSourceScreen(data: AppData, route: MangaRoute.Source, open: (MangaRoute
         Column { MangaHeader("Source", null, onBack); Note("This source isn’t installed.") }
         return
     }
+    Extras.init(ctx)
+    LaunchedEffect(source.id) { Extras.lastMangaSource = source.id }
     var latest by remember { mutableStateOf(route.latest) }
     var query by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
@@ -178,7 +186,7 @@ fun MangaSourceScreen(data: AppData, route: MangaRoute.Source, open: (MangaRoute
     LaunchedEffect(nearEnd, loading) { if (nearEnd && !loading && hasNext && error == null && items.isNotEmpty()) load(false, generation) }
 
     Column(Modifier.fillMaxSize()) {
-        MangaHeader(source.name, source.language.uppercase(), onBack) {
+        if (header != null) header() else MangaHeader(source.name, source.language.uppercase(), onBack) {
             GlassIconButton(Ti.LayoutGrid, "Grid or list", { MangaPrefs.browseList = !MangaPrefs.browseList }, solid = 1f)
         }
         Row(Modifier.padding(horizontal = FlixDims.screenPad), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -194,7 +202,7 @@ fun MangaSourceScreen(data: AppData, route: MangaRoute.Source, open: (MangaRoute
         LazyVerticalGrid(
             if (MangaPrefs.browseList) androidx.compose.foundation.lazy.grid.GridCells.Fixed(1) else mangaGrid(),
             Modifier.fillMaxSize(), state = grid,
-            contentPadding = PaddingValues(start = FlixDims.screenPad, end = FlixDims.screenPad, bottom = 40.dp),
+            contentPadding = PaddingValues(start = FlixDims.screenPad, end = FlixDims.screenPad, bottom = bottomPad),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val shown = if (MangaPrefs.hideInLibrary) items.filter { MangaStore.manga[Manga.keyOf(source.id, it.url)]?.inLibrary != true } else items.toList()
