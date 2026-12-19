@@ -62,26 +62,31 @@ object NuvioResolver {
         val wanted = host.installed().filter { it.types.isEmpty() || mediaType in it.types || (mediaType == "tv" && "series" in it.types) }
         if (wanted.isEmpty()) return@channelFlow
         val id = tmdbId(tmdbKey, videoId, q) ?: return@channelFlow
-        val gate = Semaphore(4)
+        val gate = Semaphore(8)
         wanted.forEach { inst ->
             launch {
                 gate.withPermit {
                     val t0 = SystemClock.elapsedRealtime()
                     var failed = false
+                    var note: String? = null
                     val found = try {
-                        val raw = withTimeoutOrNull(SCRAPER_MS) {
+                        val raw0 = withTimeoutOrNull(SCRAPER_MS) {
                             NuvioRuntime.getStreams(
                                 ctx, inst.name, host.code(inst), id, mediaType,
                                 if (mediaType == "tv") q.season else null, if (mediaType == "tv") q.episode else null
                             )
-                        }.orEmpty()
+                        }
+                        if (raw0 == null) note = "Gave no answer within ${SCRAPER_MS / 1000} s"
+                        val raw = raw0.orEmpty()
                         raw.mapNotNull { toStream(inst, it) }.distinctBy { it.url }
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
                         failed = true
+                        note = (e.message ?: e.javaClass.simpleName).take(160)
                         emptyList()
                     }
+                    SourceHealth.setNote(keyOf(inst), if (found.isNotEmpty()) null else note)
                     val ms = SystemClock.elapsedRealtime() - t0
                     SourceHealth.recordFetch(
                         keyOf(inst),
