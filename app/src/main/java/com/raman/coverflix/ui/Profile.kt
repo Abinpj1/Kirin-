@@ -170,6 +170,7 @@ fun ProfileScreen(
             p == "streaming" -> StreamingPage(data, back)
             p == "manga" -> MangaSettingsPage(data, back)
             p == "m3u" -> M3uPage(back)
+            p == "tmdb" -> TmdbKeyPage(back)
             p == "manga_sources" -> MangaSourcesPage(data, onManga, back)
             p == "manga_extensions" -> MangaExtensionsScreen(data, back)
             p == "data" -> DataPage(data, back)
@@ -273,6 +274,16 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
                         Ti.Puzzle, "Sources", "CloudStream, Aniyomi, Nuvio and Stremio",
                         value = (data.addons.size + data.csRepos.size + data.aniRepos.size + data.nuvioRepos.size).takeIf { it > 0 }?.toString()
                     ) { onPage("sources") }
+                ),
+                top = 24.dp, horizontal = 0.dp
+            )
+            SettingsGroup(
+                "Metadata",
+                listOf(
+                    SettingItem(
+                        Ti.Database, "TMDB key", "Built-in key, or use your own",
+                        value = if (Extras.useOwnTmdb && Extras.ownTmdbKey.isNotBlank()) "Own" else "Built-in"
+                    ) { onPage("tmdb") }
                 ),
                 top = 24.dp, horizontal = 0.dp
             )
@@ -783,13 +794,17 @@ private fun healthGroups(data: AppData): List<Pair<String, List<HealthRow>>> {
     val all = SourceHealth.all()
     val prefixes = listOf("CloudStream · " to "CloudStream", "Aniyomi · " to "Aniyomi", "Nuvio · " to "Nuvio plugins")
     val order = compareByDescending<HealthRow> { it.rec?.plays ?: 0 }.thenBy { it.name.lowercase() }
+    // Only what is installed right now. The device keeps old records of sources you removed; those are not listed.
+    val live = LinkedHashSet<String>()
+    runCatching { data.csHost.apis().forEach { live.add("CloudStream · " + it.name) } }
+    runCatching { data.aniHost.sources().forEach { live.add("Aniyomi · " + it.source.name) } }
+    data.nuvioInstalled.forEach { live.add("Nuvio · " + it.name) }
     val out = ArrayList<Pair<String, List<HealthRow>>>()
     for ((prefix, label) in prefixes) {
-        val rows = all.filterKeys { it.startsWith(prefix) }.map { (k, r) -> HealthRow(k, k.removePrefix(prefix), r) }.sortedWith(order)
+        val rows = live.filter { it.startsWith(prefix) }.map { k -> HealthRow(k, k.removePrefix(prefix), all[k]) }.sortedWith(order)
         if (rows.isNotEmpty()) out += label to rows
     }
-    val plugin = prefixes.map { it.first }
-    val addonRows = (data.addons.map { it.name } + all.keys.filter { k -> plugin.none { k.startsWith(it) } })
+    val addonRows = data.addons.map { it.name }
         .distinct().map { HealthRow(it, it, all[it]) }.sortedWith(order)
     if (addonRows.isNotEmpty()) out += "Nuvio / Stremio addons" to addonRows
     return out
@@ -829,7 +844,9 @@ private fun StreamingPage(data: AppData, onBack: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) } // health is not Compose state: bump to re-read
     var testing by remember { mutableStateOf(false) }
     LaunchedEffect(testing) { while (testing) { delay(1_200); tick++ } }
-    val groups = remember(tick, data.addons.size) { healthGroups(data) }
+    // CloudStream and Aniyomi sources only exist once their plugins are loaded: load them so the list is complete.
+    LaunchedEffect(Unit) { runCatching { data.csHost.ensureLoaded(); data.aniHost.ensureLoaded() }; tick++ }
+    val groups = remember(tick, data.addons.size, data.nuvioInstalled.size, data.csInstalled.size) { healthGroups(data) }
     PageScaffold("Streaming", "", onBack) {
         item { SourceHeader("Playback", 0) }
         item { PlaybackSettings(data) }
