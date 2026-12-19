@@ -4,12 +4,8 @@
 
 # Reikai
 
-**Free streaming for movies, series, anime and manga, in one Material 3 Expressive app for Android phones, tablets and Android TV.**
+**Free streaming for movies, series, anime,  manga, and live channels in one Material 3 Expressive app for Android phones, tablets and Android TV.**
 
-[![Latest release](https://img.shields.io/github/v/release/raman-codes-6368/Reikai?style=for-the-badge)](https://github.com/raman-codes-6368/Reikai/releases/latest)
-![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-![Android TV](https://img.shields.io/badge/Android%20TV-supported-3DDC84?style=for-the-badge&logo=androidtv&logoColor=white)
-![Free](https://img.shields.io/badge/Price-Free-brightgreen?style=for-the-badge)
 
 </div>
 
