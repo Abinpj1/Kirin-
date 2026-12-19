@@ -98,7 +98,24 @@ internal class SettingItem(
 )
 
 /** Which page of the Profile tab is open: null = the profile itself, "settings" and its sub-pages above it. Kept globally so it survives opening Appearance and coming back. */
-private object ProfileNav { var page by mutableStateOf<String?>(null) }
+private object ProfileNav {
+    private var current by mutableStateOf<String?>(null)
+    private val scrollStates = HashMap<String, androidx.compose.foundation.lazy.LazyListState>()
+
+    /** Going deeper starts the new page at its top; coming back keeps the page you return to where you left it. */
+    var page: String?
+        get() = current
+        set(v) {
+            if (v != null && depthOf(v) > depthOf(current)) scrollStates.remove(v)
+            current = v
+        }
+
+    fun scrollFor(key: String): androidx.compose.foundation.lazy.LazyListState =
+        scrollStates.getOrPut(key) { androidx.compose.foundation.lazy.LazyListState() }
+}
+
+/** The scroll state a Profile-tab page should use, so it survives opening a sub-page and coming back. */
+internal val LocalPageListState = androidx.compose.runtime.compositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
 
 private fun parentOf(p: String?): String? = when {
     p == null || p == "settings" -> null // Settings sits right above the Profile page (the tab's root)
@@ -144,6 +161,7 @@ fun ProfileScreen(
         label = "profilePage"
     ) { p ->
         val back = { ProfileNav.page = parentOf(p) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalPageListState provides ProfileNav.scrollFor(p ?: "home")) {
         when {
             p == null -> ProfileHome(data, onOpen, onSwitchProfile, listState = listState) { ProfileNav.page = it }
             p == "settings" -> SettingsPage(data, onAppearance, back) { ProfileNav.page = it }
@@ -163,8 +181,8 @@ fun ProfileScreen(
             p.startsWith("repo:") -> RepoPage(data, p.removePrefix("repo:").toIntOrNull() ?: -1, back)
             p.startsWith("nuvio:") -> NuvioRepoPage(data, p.removePrefix("nuvio:").toIntOrNull() ?: -1, back)
             p.startsWith("ani:") -> AniRepoPage(data, p.removePrefix("ani:").toIntOrNull() ?: -1, back)
-            p == "developer" -> DeveloperPage(back)
             else -> AboutPage(back)
+        }
         }
     }
 }
@@ -295,10 +313,6 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
                     SettingItem(Ti.Share, "Report a bug", "Send us what went wrong, with device details", chevron = false) {
                         sendBugReport(ctx)
                     },
-                    SettingItem(
-                        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_github),
-                        "About developer", "Developer card, UPI support and GitHub"
-                    ) { onPage("developer") },
                     SettingItem(Ti.InfoCircle, "About Reikai", "Version, updates and feedback") { onPage("about") }
                 ),
                 top = 24.dp, horizontal = 0.dp
@@ -548,8 +562,10 @@ internal fun PageScaffold(title: String, subtitle: String, onBack: (() -> Unit)?
     val tv = FlixLayout.isTv
     val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val side = if (tv) ((screenW - 80 - 760) / 2).coerceAtLeast(40).dp else 20.dp
+    val listState = LocalPageListState.current ?: rememberLazyListState()
     LazyColumn(
         Modifier.fillMaxSize().blurSource(LocalHaze.current).statusBarsPadding(),
+        state = listState,
         contentPadding = PaddingValues(start = side, end = side, top = if (tv) 28.dp else 12.dp, bottom = if (tv) 48.dp else 140.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1577,105 +1593,13 @@ private fun DataPage(data: AppData, onBack: () -> Unit) {
     }
 }
 
-private const val DEVELOPER_NAME = "Raman Singh"
-private const val DEVELOPER_UPI_ID = "raman6369@fam"
-private const val DEVELOPER_GITHUB = "https://github.com/raman-codes-6368"
-private const val DEVELOPER_IMAGE_URL = "https://github.com/raman-codes-6368.png"
-private const val DEVELOPER_EMAIL = "880ramansingh@gmail.com"
-
-private fun upiPayString(upiId: String, name: String): String =
-    "upi://pay?pa=$upiId&pn=${java.net.URLEncoder.encode(name, "UTF-8")}&cu=INR"
-
-private fun qrBitmap(content: String, sizePx: Int = 512): android.graphics.Bitmap {
-    val hints = mapOf(
-        com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.H,
-        com.google.zxing.EncodeHintType.MARGIN to 0
-    )
-    val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(content, com.google.zxing.BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
-    val bmp = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.RGB_565)
-    for (x in 0 until sizePx) for (y in 0 until sizePx)
-        bmp.setPixel(x, y, if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-    return bmp
-}
-
-@Composable
-private fun DeveloperPage(onBack: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val ctx = LocalContext.current
-    var qr by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(Unit) {
-        qr = kotlinx.coroutines.withContext<androidx.compose.ui.graphics.ImageBitmap?>(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { qrBitmap(upiPayString(DEVELOPER_UPI_ID, DEVELOPER_NAME)).asImageBitmap() }.getOrNull()
-        }
-    }
-    PageScaffold("About developer", "The person behind Reikai", onBack) {
-        item {
-            Column(
-                Modifier.fillMaxWidth().flixCard().padding(22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    coil.compose.AsyncImage(
-                        model = coil.request.ImageRequest.Builder(ctx).data(DEVELOPER_IMAGE_URL).crossfade(true).build(),
-                        contentDescription = "Developer profile",
-                        modifier = Modifier.size(72.dp).clip(CircleShape).border(2.dp, cs.primary, CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Text(DEVELOPER_NAME, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Independent Developer", color = cs.mutedText, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Box(
-                    Modifier.padding(top = 20.dp).size(200.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp),
-                    Alignment.Center
-                ) {
-                    val bmp = qr
-                    if (bmp != null) androidx.compose.foundation.Image(bmp, "UPI QR code", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                }
-                Text(
-                    "SUPPORT VIA UPI", Modifier.padding(top = 14.dp), color = cs.primary,
-                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp
-                )
-                Row(
-                    Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(cs.surfaceContainerHigh)
-                        .clickable {
-                            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("UPI ID", DEVELOPER_UPI_ID))
-                            Toast.makeText(ctx, "UPI ID copied: $DEVELOPER_UPI_ID", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(DEVELOPER_UPI_ID, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                    Icon(androidx.compose.ui.res.painterResource(com.raman.coverflix.R.drawable.ic_copy_custom), "Copy UPI ID", Modifier.size(16.dp), tint = cs.onSurfaceVariant)
-                }
-            }
-        }
-        item {
-            SettingsGroup(
-                "Find me online",
-                listOf(
-                    SettingItem(
-                        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_github),
-                        "GitHub profile", "raman-codes-6368"
-                    ) { openUrl(ctx, DEVELOPER_GITHUB) }
-                ),
-                top = 12.dp, horizontal = 0.dp
-            )
-        }
-    }
-}
+private const val DEVELOPER_EMAIL = "walkersleeps916@gmail.com"
 
 @Composable
 private fun AboutPage(onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val version = remember { UpdateChecker.installedVersion(ctx) }
-    var checking by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var updateToShow by remember { mutableStateOf<UpdateInfo?>(null) }
     PageScaffold("About", "Reikai", onBack) {
         item {
             Column(
@@ -1704,35 +1628,11 @@ private fun AboutPage(onBack: () -> Unit) {
                     SettingItem(
                         androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_feedback),
                         "For feedback", DEVELOPER_EMAIL, chevron = false
-                    ) {
-                        runCatching {
-                            ctx.startActivity(
-                                Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$DEVELOPER_EMAIL"))
-                                    .putExtra(Intent.EXTRA_SUBJECT, "Reikai app feedback")
-                            )
-                        }
-                    },
+                    ) { /* switched off for now */ },
                     SettingItem(
                         androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_updates),
-                        "Check for updates",
-                        when {
-                            checking -> "Checking GitHub…"
-                            status != null -> status!!
-                            else -> "v$version · tap to check"
-                        }
-                    ) {
-                        if (!checking) {
-                            checking = true
-                            scope.launch {
-                                when (val r = UpdateChecker.check(ctx, ignoreSkipped = false)) {
-                                    is UpdateResult.Available -> { status = "Version ${r.info.versionName} is available"; updateToShow = r.info }
-                                    is UpdateResult.UpToDate -> status = "v${r.installed} · You're up to date"
-                                    is UpdateResult.Failed -> status = r.reason
-                                }
-                                checking = false
-                            }
-                        }
-                    }
+                        "Check for updates", "Not available yet", chevron = false
+                    ) { /* switched off for now: it would look at the original project's releases */ }
                 ),
                 top = 12.dp, horizontal = 0.dp
             )
@@ -1744,22 +1644,18 @@ private fun AboutPage(onBack: () -> Unit) {
                     SettingItem(
                         androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_reddit),
                         "Join our subreddit", "Official community on Reddit · r/ReikaiApp"
-                    ) { openUrl(ctx, CommunityLinks.REDDIT) },
+                    ) { /* switched off for now */ },
                     SettingItem(
                         androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_github),
                         "Reikai on GitHub", "Source code, releases and issues"
-                    ) { openUrl(ctx, CommunityLinks.GITHUB) }
+                    ) { /* switched off for now */ }
                 ),
                 top = 12.dp, horizontal = 0.dp
             )
         }
         item {
             Column(Modifier.fillMaxWidth().flixCard().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                SwitchRow(
-                    "Check automatically",
-                    if (UpdatePrefs.autoCheck) "Looks for new GitHub releases when the app opens." else "Off",
-                    UpdatePrefs.autoCheck
-                ) { UpdatePrefs.setAutoCheck(ctx, it) }
+                SwitchRow("Check automatically", "Off for now", false) { /* switched off for now */ }
             }
         }
         item {
@@ -1769,7 +1665,6 @@ private fun AboutPage(onBack: () -> Unit) {
             )
         }
     }
-    updateToShow?.let { ReikaiUpdateDialog(it) { updateToShow = null } }
 }
 
 @Composable

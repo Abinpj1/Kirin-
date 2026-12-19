@@ -338,10 +338,7 @@ fun CoverFlixApp() {
     }
 
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
-    LaunchedEffect(Unit) {
-        delay(3_000)
-        runCatching { UpdateChecker.autoCheck(ctx.applicationContext) }.getOrNull()?.let { pendingUpdate = it }
-    }
+    // Update checks are switched off for now: they would offer the original project's releases, not this fork's.
 
     CompositionLocalProvider(
         LocalHaze provides haze, LocalHapticFeedback provides rememberFlixHapticFeedback(),

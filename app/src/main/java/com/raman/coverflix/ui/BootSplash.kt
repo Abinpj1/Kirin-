@@ -224,7 +224,7 @@ fun ReikaiBootSplash(onFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "REIKAI",
+                "BANKAI",
                 Modifier.padding(start = 9.dp)
                     .graphicsLayer { alpha = wordA; translationY = (1f - wipe) * 8.dp.toPx() }
                     .drawWithContent { clipRect(right = size.width * wipe) { this@drawWithContent.drawContent() } },
