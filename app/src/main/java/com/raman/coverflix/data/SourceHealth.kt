@@ -34,6 +34,11 @@ object SourceHealth {
     private var sp: android.content.SharedPreferences? = null
     private val records = HashMap<String, Record>()
     private val badUrls = HashMap<String, Long>()
+    private val notes = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Why a source's last attempt went wrong, for the Source health page. null clears it. Kept in memory only. */
+    fun setNote(source: String, text: String?) { if (text == null) notes.remove(source) else notes[source] = text }
+    fun note(source: String): String? = notes[source]
 
     @Synchronized
     fun init(context: Context) {
@@ -111,6 +116,7 @@ object SourceHealth {
     fun reset() {
         records.clear()
         badUrls.clear()
+        notes.clear()
         sp?.edit()?.clear()?.apply()
     }
 
