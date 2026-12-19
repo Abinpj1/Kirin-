@@ -806,11 +806,19 @@ private fun HealthLine(row: HealthRow) {
         r.avgMs > 8_000 -> Triple("Slow", cs.surfaceContainerHighest, cs.onSurface)
         else -> Triple("Working", cs.primaryContainer, cs.onPrimaryContainer)
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(row.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-        if (r != null && r.avgMs > 0) Text("%.1fs".format(r.avgMs / 1000.0), color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        Spacer(Modifier.width(10.dp))
-        InfoPill(label, bg, fg)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(row.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            if (r != null && r.avgMs > 0) Text("%.1fs".format(r.avgMs / 1000.0), color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.width(10.dp))
+            InfoPill(label, bg, fg)
+        }
+        // Why the last attempt went wrong (shown after a run, e.g. "Test all").
+        val note = SourceHealth.note(row.key)
+        if (note != null && label != "Working") Text(
+            note, Modifier.padding(bottom = 8.dp), color = cs.mutedText, style = MaterialTheme.typography.labelSmall,
+            maxLines = 3, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
