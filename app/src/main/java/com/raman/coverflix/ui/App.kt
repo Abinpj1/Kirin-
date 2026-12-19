@@ -49,6 +49,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateDpAsState
@@ -507,6 +508,13 @@ private fun TabsHost(
     val homeState = rememberLazyListState()
     val animeState = rememberLazyListState()
     val mangaState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var profileMenu by remember { mutableStateOf(false) }
+    val pickTab: (Int) -> Unit = { profileMenu = false; onTab(it) }
+    val goProfile: (String?) -> Unit = { page ->
+        profileMenu = false
+        openProfileShortcut(page)
+        onTab(tabs.lastIndex)
+    }
     val visited = remember { mutableListOf(tab) }
     if (tab !in visited) visited.add(tab)
     val displayed = visited.toList()
@@ -566,8 +574,58 @@ private fun TabsHost(
                 FlixSideRail(tab, onTab, data.activeProfile, railFocus, Modifier.align(Alignment.CenterStart).zIndex(3f))
             } else {
                 ProgressiveBlurEdge(top = false, height = 150.dp, modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f))
-                FlixBottomBar(tab, onTab, data.activeProfile, barHidden, Modifier.align(Alignment.BottomCenter).zIndex(3f))
+                // Dim the page behind the Profile menu; a tap on it, or Back, closes the menu.
+                AnimatedVisibility(
+                    profileMenu, Modifier.zIndex(2.5f), enter = fadeIn(tween(180)), exit = fadeOut(tween(140))
+                ) {
+                    BackHandler { profileMenu = false }
+                    Box(
+                        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f))
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { profileMenu = false }
+                    )
+                }
+                FlixBottomBar(
+                    tab, pickTab, data.activeProfile, barHidden && !profileMenu,
+                    onProfileTap = { profileMenu = !profileMenu },
+                    modifier = Modifier.align(Alignment.BottomCenter).zIndex(3f)
+                )
+                // Three pills rise from the Profile tab, one after the other: Profile, Settings, Live TV.
+                Column(
+                    Modifier.align(Alignment.BottomEnd).zIndex(3f).navigationBarsPadding()
+                        .padding(end = 24.dp, bottom = FlixDims.navHeight + 22.dp),
+                    horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ProfileMenuItem(profileMenu, 2, "Live TV", Ti.DeviceTv) { goProfile("m3u") }
+                    ProfileMenuItem(profileMenu, 1, "Settings", Ti.Adjustments) { goProfile("settings") }
+                    ProfileMenuItem(profileMenu, 0, "Profile", Ti.User) { goProfile(null) }
+                }
             }
+        }
+    }
+}
+
+/** One pill of the Profile menu. It rises and fades in a little after the one below it, and drops away quickly. */
+@Composable
+private fun ProfileMenuItem(visible: Boolean, order: Int, label: String, icon: ImageVector, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val delay = order * 55
+    val shape = RoundedCornerShape(50)
+    AnimatedVisibility(
+        visible,
+        enter = fadeIn(tween(180, delayMillis = delay)) +
+            slideInVertically(tween(280, delayMillis = delay, easing = FlixMotion.Enter)) { it / 2 } +
+            scaleIn(tween(280, delayMillis = delay, easing = FlixMotion.Enter), initialScale = 0.85f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)),
+        exit = fadeOut(tween(110)) + slideOutVertically(tween(150)) { it / 3 }
+    ) {
+        Row(
+            Modifier.clip(shape).background(cs.surfaceContainerHighest).border(0.5.dp, Color.White.copy(alpha = 0.12f), shape)
+                .bounceClick(Haptic.CLICK, onClick).padding(start = 12.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(cs.primary.copy(alpha = 0.16f)), Alignment.Center) {
+                Icon(icon, null, Modifier.size(19.dp), tint = cs.primary)
+            }
+            Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -579,7 +637,10 @@ private fun TabsHost(
  * The Profile destination shows the active profile's avatar inside a round accent-coloured ring.
  */
 @Composable
-private fun FlixBottomBar(selected: Int, onSelect: (Int) -> Unit, profile: com.raman.coverflix.data.UserProfile, collapsed: Boolean, modifier: Modifier = Modifier) {
+private fun FlixBottomBar(
+    selected: Int, onSelect: (Int) -> Unit, profile: com.raman.coverflix.data.UserProfile, collapsed: Boolean,
+    onProfileTap: () -> Unit = {}, modifier: Modifier = Modifier
+) {
     val cs = MaterialTheme.colorScheme
     val haze = LocalHaze.current
     val accent by animateColorAsState(cs.primary, tween(250, easing = FlixMotion.Standard), label = "navAccent")
@@ -649,7 +710,8 @@ private fun FlixBottomBar(selected: Int, onSelect: (Int) -> Unit, profile: com.r
                         Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
                             .semantics { role = Role.Tab; this.selected = sel }
                             .bounceClick(if (sel) Haptic.TICK else Haptic.CLICK) {
-                                if (!sel) onSelect(i)
+                                // Profile opens a small menu (Profile, Settings, Live TV) instead of switching straight away.
+                                if (tab.isProfile) onProfileTap() else if (!sel) onSelect(i)
                             },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                     ) {

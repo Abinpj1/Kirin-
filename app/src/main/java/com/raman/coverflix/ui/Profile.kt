@@ -100,6 +100,9 @@ internal class SettingItem(
 /** Which page of the Profile tab is open: null = the profile itself, "settings" and its sub-pages above it. Kept globally so it survives opening Appearance and coming back. */
 private object ProfileNav {
     private var current by mutableStateOf<String?>(null)
+
+    /** The page the Profile menu opened directly, so Back returns to the profile and not to Settings. */
+    var shortcut: String? = null
     private val scrollStates = HashMap<String, androidx.compose.foundation.lazy.LazyListState>()
 
     /** Going deeper starts the new page at its top; coming back keeps the page you return to where you left it. */
@@ -107,6 +110,7 @@ private object ProfileNav {
         get() = current
         set(v) {
             if (v != null && depthOf(v) > depthOf(current)) scrollStates.remove(v)
+            if (v != shortcut) shortcut = null
             current = v
         }
 
@@ -119,6 +123,7 @@ internal val LocalPageListState = androidx.compose.runtime.compositionLocalOf<an
 
 private fun parentOf(p: String?): String? = when {
     p == null || p == "settings" -> null // Settings sits right above the Profile page (the tab's root)
+    p == ProfileNav.shortcut -> null // opened straight from the Profile menu: Back goes to the profile
     p.startsWith("repo:") || p.startsWith("nuvio:") || p.startsWith("ani:") -> "sources"
     else -> "settings"
 }
@@ -132,6 +137,12 @@ private fun depthOf(p: String?): Int = when {
 
 /** Jump straight to a Profile sub-page (used by "Connect account", "Open Sources", manga settings). */
 fun openProfilePage(page: String?) { ProfileNav.page = page }
+
+/** Opens a Profile page from the Profile menu in the bottom bar; Back then returns to the profile itself. */
+fun openProfileShortcut(page: String?) {
+    ProfileNav.shortcut = page
+    ProfileNav.page = page
+}
 
 /**
  * Profile tab. The profile itself (avatar, who's watching, library) is the root; the gear in its top bar opens
