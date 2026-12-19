@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 /** Runs every installed Nuvio scraper for a title and turns what they return into [Stream]s, scraper by scraper. */
 object NuvioResolver {
-    private const val SCRAPER_MS = 25_000L
+    private const val SCRAPER_MS = 45_000L
 
     private fun keyOf(i: NuvioInstalled) = "Nuvio · ${i.name}"
 
@@ -73,7 +73,8 @@ object NuvioResolver {
                         val raw0 = withTimeoutOrNull(SCRAPER_MS) {
                             NuvioRuntime.getStreams(
                                 ctx, inst.name, host.code(inst), id, mediaType,
-                                if (mediaType == "tv") q.season else null, if (mediaType == "tv") q.episode else null
+                                if (mediaType == "tv") q.season else null, if (mediaType == "tv") q.episode else null,
+                                tmdbKey
                             )
                         }
                         if (raw0 == null) note = "Gave no answer within ${SCRAPER_MS / 1000} s"

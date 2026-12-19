@@ -52,7 +52,7 @@ object NuvioRuntime {
     private fun jsString(s: String) = JSONObject.quote(s)
 
     /** Runs [code]'s getStreams and returns the raw stream objects it produced. Throws when the scraper itself fails. */
-    suspend fun getStreams(ctx: Context, label: String, code: String, tmdbId: String, mediaType: String, season: Int?, episode: Int?): List<JSONObject> =
+    suspend fun getStreams(ctx: Context, label: String, code: String, tmdbId: String, mediaType: String, season: Int?, episode: Int?, tmdbKey: String = ""): List<JSONObject> =
         withContext(Dispatchers.IO) {
             val js = QuickJs.create(Dispatchers.IO)
             try {
@@ -60,6 +60,11 @@ object NuvioRuntime {
                 js.asyncFunction("__sleep") { args -> delay(((args.getOrNull(0) as? Number)?.toLong() ?: 0L).coerceIn(0L, 30_000L)); "" }
                 js.asyncFunction("__http") { args -> http(args) }
                 js.evaluate<Any?>(prelude(ctx), "prelude.js")
+                // What the Nuvio apps give every plugin: the TMDB key and the plugin's settings. Plugins read them as globals.
+                js.evaluate<Any?>(
+                    "globalThis.TMDB_API_KEY = ${jsString(tmdbKey)}; globalThis.SCRAPER_ID = ${jsString(label)}; globalThis.SCRAPER_SETTINGS = {};",
+                    "host.js"
+                )
                 js.evaluate<Any?>(code, "scraper.js")
                 val out = js.evaluate<String?>(
                     "await __reikaiRun(${jsString(tmdbId)}, ${jsString(mediaType)}, ${season ?: "null"}, ${episode ?: "null"})", "run.js"
