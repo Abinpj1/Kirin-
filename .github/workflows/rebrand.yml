@@ -1,0 +1,90 @@
+name: Rebrand to KIRIN
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  rebrand:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Rename Reikai to KIRIN
+        run: |
+          python3 - <<'PYEOF'
+          import os, re
+
+          SKIP = {"Update.kt", "Http.kt", "OpenSubtitles.kt", "CrashGuard.kt", "RepositoryManager.kt", "M3u.kt"}
+          WORD = re.compile(r"\bReikai\b")
+          changed = []
+
+          def touch(path, text, old):
+              if text != old:
+                  with open(path, "w", encoding="utf-8", newline="") as f:
+                      f.write(text)
+                  changed.append(path)
+
+          def rename_in_strings(line):
+              # replace the word only where an odd number of quotes comes before it, i.e. inside a string
+              out, last = [], 0
+              for m in WORD.finditer(line):
+                  before = line[:m.start()]
+                  quotes = len(re.findall(r'(?<!\\)"', before))
+                  if quotes % 2 == 1:
+                      out.append(line[last:m.start()]); out.append("KIRIN"); last = m.end()
+              out.append(line[last:])
+              return "".join(out)
+
+          # 1. words shown inside the app (Kotlin strings)
+          for root, _, files in os.walk("app/src/main/java"):
+              for name in files:
+                  if not name.endswith(".kt") or name in SKIP:
+                      continue
+                  p = os.path.join(root, name)
+                  old = open(p, encoding="utf-8", newline="").read()
+                  new = "".join(rename_in_strings(l) for l in old.splitlines(keepends=True))
+                  new = new.replace('"reikai-manga-backup.json"', '"kirin-manga-backup.json"')
+                  touch(p, new, old)
+
+          # 2. translations are keyed by the English text, so keys and values change together
+          d = "app/src/main/assets/i18n"
+          for name in sorted(os.listdir(d)):
+              p = os.path.join(d, name)
+              old = open(p, encoding="utf-8", newline="").read()
+              touch(p, WORD.sub("KIRIN", old), old)
+
+          # 3. the app's name under its icon
+          p = "app/src/main/res/values/strings.xml"
+          old = open(p, encoding="utf-8", newline="").read()
+          touch(p, old.replace('<string name="app_name">Reikai</string>', '<string name="app_name">KIRIN</string>'), old)
+
+          # 4. the one message the Nuvio runtime shows to plugin authors
+          p = "app/src/main/assets/nuvio/prelude.js"
+          old = open(p, encoding="utf-8", newline="").read()
+          touch(p, old.replace("is not available in Reikai", "is not available in KIRIN"), old)
+
+          # 5. the new app id (the code's own package name stays as it is)
+          p = "app/build.gradle.kts"
+          old = open(p, encoding="utf-8", newline="").read()
+          touch(p, old.replace('applicationId = "com.raman.coverflix"', 'applicationId = "com.kirin.app"'), old)
+
+          print("changed %d files" % len(changed))
+          for c in changed:
+              print(" ", c)
+          PYEOF
+
+      - name: Save the changes and start a build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Rebrand to KIRIN" || echo "Nothing to change"
+          git push
+          gh workflow run build.yml
