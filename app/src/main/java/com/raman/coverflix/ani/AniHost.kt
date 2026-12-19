@@ -60,7 +60,7 @@ class AniHost private constructor(private val app: Context) {
         val refs = load(f)
         if (refs == null) {
             f.setWritable(true); f.delete()
-            throw IllegalStateException("${ext.name} couldn’t be loaded (it may need a newer Reikai)")
+            throw IllegalStateException("${ext.name} couldn’t be loaded (it may need a newer KIRIN)")
         }
         refs.size
     }

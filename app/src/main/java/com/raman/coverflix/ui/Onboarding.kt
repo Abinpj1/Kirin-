@@ -231,7 +231,7 @@ private fun WelcomeStep() {
     ) {
         Image(painterResource(com.raman.coverflix.R.drawable.reikai_logo), null, Modifier.size(140.dp))
         Text(
-            "Welcome to Reikai", Modifier.padding(top = 28.dp), style = MaterialTheme.typography.headlineMedium,
+            "Welcome to KIRIN", Modifier.padding(top = 28.dp), style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Black, textAlign = TextAlign.Center
         )
         Text(
@@ -246,7 +246,7 @@ private fun WelcomeStep() {
 private fun LanguageStep() {
     val ctx = LocalContext.current
     val tag = LangPrefs.tag
-    StepPage("Choose your language", "Reikai switches to it straight away.") {
+    StepPage("Choose your language", "KIRIN switches to it straight away.") {
         DialogOption(
             "System default", tag.isBlank(), { applyLanguage(ctx, "") },
             subtitle = Lang.current(ctx).native, icon = Ti.Language
@@ -328,7 +328,7 @@ private fun AlertsStep() {
     fun ask() {
         if (android.os.Build.VERSION.SDK_INT >= 33 && !allowed) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
-    StepPage("Notifications", "Choose what Reikai may tell you about.") {
+    StepPage("Notifications", "Choose what KIRIN may tell you about.") {
         SwitchRow("Allow notifications", "Android will ask for permission", NotifyPrefs.enabled) {
             NotifyPrefs.updateEnabled(ctx, it); if (it) ask()
         }

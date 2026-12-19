@@ -25,7 +25,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.raman.coverflix"
+        applicationId = "com.kirin.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 8

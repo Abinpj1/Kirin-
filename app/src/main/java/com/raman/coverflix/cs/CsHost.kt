@@ -66,7 +66,7 @@ class CsHost private constructor(private val app: Context) {
         val before = APIHolder.allProviders.count { it.sourcePlugin == f.nameWithoutExtension }
         if (!load(f)) {
             f.delete()
-            throw IllegalStateException("${plugin.name} couldn’t be loaded (it may need a newer Reikai)")
+            throw IllegalStateException("${plugin.name} couldn’t be loaded (it may need a newer KIRIN)")
         }
         APIHolder.allProviders.count { it.sourcePlugin == f.nameWithoutExtension } - before
     }

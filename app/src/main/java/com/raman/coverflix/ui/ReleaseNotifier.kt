@@ -331,7 +331,7 @@ object ReleaseNotifier {
         val b = NotificationCompat.Builder(c, CH_RELEASES)
             .setSmallIcon(R.drawable.ic_stat_reikai)
             .setColor(0xFFE50914.toInt())
-            .setContentTitle("$n new on Reikai")
+            .setContentTitle("$n new on KIRIN")
             .setGroup(GROUP).setGroupSummary(true).setAutoCancel(true)
         runCatching { NotificationManagerCompat.from(c).notify(GROUP.hashCode(), b.build()) }
     }

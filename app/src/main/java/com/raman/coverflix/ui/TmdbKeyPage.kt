@@ -38,7 +38,7 @@ internal fun TmdbKeyPage(onBack: () -> Unit) {
     PageScaffold("TMDB key", "Titles, posters and Nuvio plugins", onBack) {
         item {
             InfoCard(
-                "Reikai has a built-in TMDB key, so everything works without setting anything. You can use your own free key " +
+                "KIRIN has a built-in TMDB key, so everything works without setting anything. You can use your own free key " +
                     "(TMDB v3 API key) instead. It is used for titles, posters and details, and it is given to your Nuvio plugins, " +
                     "which need it to find streams. If your key stops working, switch back to the built-in one here."
             )

@@ -12,7 +12,7 @@
   g.self = g;
   g.module = { exports: {} };
   g.exports = g.module.exports;
-  g.require = function (name) { throw new Error('require("' + name + '") is not available in Reikai'); };
+  g.require = function (name) { throw new Error('require("' + name + '") is not available in KIRIN'); };
   g.process = g.process || {
     env: {}, version: 'v18.0.0', versions: {}, platform: 'android',
     nextTick: function (fn) { var a = Array.prototype.slice.call(arguments, 1); Promise.resolve().then(function () { fn.apply(null, a); }); }

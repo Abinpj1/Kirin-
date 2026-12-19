@@ -341,11 +341,11 @@ private fun savePage(c: Context, file: File, name: String, share: Boolean) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Images.Media.MIME_TYPE, mime)
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Reikai")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/KIRIN")
             }
             val uri = c.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("No storage")
             c.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-            Toast.makeText(c, "Saved to Pictures/Reikai", Toast.LENGTH_SHORT).show()
+            Toast.makeText(c, "Saved to Pictures/KIRIN", Toast.LENGTH_SHORT).show()
         } else {
             file.copyTo(File(c.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), fileName), overwrite = true)
             Toast.makeText(c, "Saved to the app’s pictures folder", Toast.LENGTH_SHORT).show()

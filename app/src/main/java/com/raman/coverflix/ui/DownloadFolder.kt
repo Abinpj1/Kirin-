@@ -52,7 +52,7 @@ object DownloadFolder {
         prefs(c).edit().putBoolean("asked", true).apply()
     }
 
-    /** The picked folder, as something readable ("Movies/Reikai"). */
+    /** The picked folder, as something readable ("Movies/KIRIN"). */
     fun label(): String? = uri?.let {
         runCatching { DocumentsContract.getTreeDocumentId(it).substringAfter(':').ifBlank { "Storage root" } }.getOrNull()
     }

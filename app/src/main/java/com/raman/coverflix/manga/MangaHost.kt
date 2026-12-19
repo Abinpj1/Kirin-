@@ -158,7 +158,7 @@ class MangaHost private constructor(private val app: Context) {
             val meta = info.applicationInfo?.metaData ?: return fail(file, "the extension has no metadata")
             val lib = meta.getFloat("tachiyomix.extensionLib").takeIf { it > 0f }?.toString()?.toDoubleOrNull()
                 ?: info.versionName?.substringBeforeLast('.')?.toDoubleOrNull() ?: return fail(file, "could not read the extension version")
-            if (lib < 1.4 || lib > 1.7) return fail(file, "extension version $lib is not supported (Reikai supports 1.4 to 1.7)")
+            if (lib < 1.4 || lib > 1.7) return fail(file, "extension version $lib is not supported (KIRIN supports 1.4 to 1.7)")
             val name = meta.getString("tachiyomix.name")
                 ?: info.applicationInfo?.loadLabel(app.packageManager)?.toString()?.removePrefix("Tachiyomi: ")
                 ?: info.packageName

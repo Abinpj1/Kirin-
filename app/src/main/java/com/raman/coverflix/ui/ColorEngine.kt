@@ -47,7 +47,7 @@ fun Color.hueDegrees(): Float = toHsl().h
 class ThemePreset(val id: String, val label: String, val seed: Color)
 
 val ThemePresets: List<ThemePreset> = listOf(
-    ThemePreset("reikai", "Reikai", ReikaiRed),
+    ThemePreset("reikai", "KIRIN", ReikaiRed),
     ThemePreset("mono", "Mono", Color(0xFFF2F2F3)),
     ThemePreset("violet", "Violet", Color(0xFFA78BFA)),
     ThemePreset("indigo", "Indigo", Color(0xFF818CF8)),

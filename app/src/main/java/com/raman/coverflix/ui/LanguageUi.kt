@@ -55,7 +55,7 @@ fun languageSummary(): String {
 fun LanguageDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val tag = LangPrefs.tag
-    FlixDialog(onDismiss = onDismiss, title = "App language", subtitle = "Reikai will be shown in the language you pick.") {
+    FlixDialog(onDismiss = onDismiss, title = "App language", subtitle = "KIRIN will be shown in the language you pick.") {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             DialogOption(
                 "System default", tag.isBlank(), { onDismiss(); applyLanguage(ctx, "") },
@@ -78,7 +78,7 @@ fun SettingsFooter(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().alpha(0.55f).padding(top = 28.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(R.drawable.ic_mascot), null, Modifier.size(88.dp), contentScale = ContentScale.Fit)
         Text(
-            "Reikai · made for late-night watching", Modifier.padding(top = 10.dp, start = 24.dp, end = 24.dp),
+            "KIRIN · made for late-night watching", Modifier.padding(top = 10.dp, start = 24.dp, end = 24.dp),
             color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center
         )
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

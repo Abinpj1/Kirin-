@@ -56,7 +56,7 @@ fun TrackerSignInDialog(label: String, url: String, onDismiss: () -> Unit, onRed
                 GlassIconButton(Ti.X, "Close", onDismiss, solid = 1f)
                 Column(Modifier.padding(start = 14.dp)) {
                     DialogTitle("Sign in to $label")
-                    Text("You're on $label's own page. Reikai never sees your password.", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text("You're on $label's own page. KIRIN never sees your password.", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
             Box(Modifier.fillMaxWidth()) {

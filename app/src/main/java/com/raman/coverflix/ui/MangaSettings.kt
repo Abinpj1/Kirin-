@@ -224,9 +224,9 @@ fun MangaSettingsPage(data: AppData, onBack: () -> Unit) {
         }
         item {
             Section("Backup") {
-                Text("Restore accepts a Reikai manga backup or a Mihon .tachibk file.", color = MaterialTheme.colorScheme.mutedText, style = MaterialTheme.typography.bodySmall)
+                Text("Restore accepts a KIRIN manga backup or a Mihon .tachibk file.", color = MaterialTheme.colorScheme.mutedText, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FlixChip("Create backup", true, { export.launch("reikai-manga-backup.json") })
+                    FlixChip("Create backup", true, { export.launch("kirin-manga-backup.json") })
                     FlixChip("Restore", false, { restore.launch(arrayOf("*/*")) })
                 }
             }

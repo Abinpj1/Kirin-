@@ -374,7 +374,7 @@ fun MangaExtensionsScreen(data: AppData, onBack: () -> Unit) {
             item {
                 Column(Modifier.fillMaxWidth().flixCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Extension repository", fontWeight = FontWeight.Bold)
-                    Text("Extensions are third-party code that runs inside Reikai. Only add repositories you trust.", color = MaterialTheme.colorScheme.mutedText, style = MaterialTheme.typography.bodySmall)
+                    Text("Extensions are third-party code that runs inside KIRIN. Only add repositories you trust.", color = MaterialTheme.colorScheme.mutedText, style = MaterialTheme.typography.bodySmall)
                     ProfileField(url, { url = it }, "https://…/index.pb or index.min.json")
                     BouncyButton(if (busy == "repo") "Adding…" else "Add repository", Ti.Plus, {
                         if (url.isNotBlank() && busy == null) {
