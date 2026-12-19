@@ -57,6 +57,8 @@ import kotlin.math.sin
 
 private val BootRed = Color(0xFFF4161A)
 
+private val BootBlue = Color(0xFF8FD8FF)
+
 private fun ease(x: Float): Float { val k = 1f - x; return 1f - k * k * k }
 private fun inOut(x: Float): Float = if (x < 0.5f) 4f * x * x * x else { val k = -2f * x + 2f; 1f - k * k * k / 2f }
 private fun seg(t: Float, a: Float, b: Float): Float = ((t - a) / (b - a)).coerceIn(0f, 1f)
@@ -77,6 +79,7 @@ fun ReikaiBootSplash(onFinished: () -> Unit) {
     val logo: ImageBitmap = ImageBitmap.imageResource(com.raman.coverflix.R.drawable.reikai_logo)
     val t = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
+    val zap = remember { Animatable(0f) } // the lightning pass through the name
     val reduced = remember {
         runCatching {
             android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -87,7 +90,8 @@ fun ReikaiBootSplash(onFinished: () -> Unit) {
     LaunchedEffect(Unit) {
         if (reduced) { onFinished(); return@LaunchedEffect }
         t.animateTo(1f, tween(1900, easing = LinearEasing))
-        delay(120)
+        snapshotFlow { zap.value }.first { it >= 1f } // let the lightning finish before leaving
+        delay(160)
         exit.animateTo(1f, tween(420, easing = FlixMotion.Standard))
         onFinished()
     }
@@ -95,6 +99,14 @@ fun ReikaiBootSplash(onFinished: () -> Unit) {
     LaunchedEffect(Unit) {
         snapshotFlow { t.value }.first { it >= 0.27f }
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    // Lightning through the name, once the letters have wiped in.
+    LaunchedEffect(Unit) {
+        if (reduced) return@LaunchedEffect
+        snapshotFlow { t.value }.first { it >= 0.88f }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        zap.animateTo(1f, tween(760, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
 
     BoxWithConstraints(
@@ -223,11 +235,46 @@ fun ReikaiBootSplash(onFinished: () -> Unit) {
             Modifier.align(Alignment.Center).offset(y = logoDp / 2 + 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val zv = zap.value
             Text(
-                "BANKAI",
+                "KIRIN",
                 Modifier.padding(start = 9.dp)
-                    .graphicsLayer { alpha = wordA; translationY = (1f - wipe) * 8.dp.toPx() }
-                    .drawWithContent { clipRect(right = size.width * wipe) { this@drawWithContent.drawContent() } },
+                    // Offscreen, so the light below is painted only on the letters themselves.
+                    .graphicsLayer {
+                        alpha = wordA; translationY = (1f - wipe) * 8.dp.toPx()
+                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    }
+                    .drawWithContent {
+                        clipRect(right = size.width * wipe) { this@drawWithContent.drawContent() }
+                        if (zv > 0f && zv < 1f) {
+                            val band = size.width * 0.36f
+                            val x = -band + (size.width + 2f * band) * zv
+                            // 1) a bright electric band sweeps across and lights up the letters
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    listOf(Color.Transparent, BootBlue.copy(alpha = 0.65f), Color.White, BootBlue.copy(alpha = 0.65f), Color.Transparent),
+                                    startX = x - band, endX = x + band
+                                ),
+                                blendMode = BlendMode.SrcAtop
+                            )
+                            // 2) a forked bolt crackles through the letters at the head of the pass
+                            val step = (zv * 18f).toInt()
+                            fun noise(i: Int): Float {
+                                val v = kotlin.math.sin(i * 12.9898f + step * 78.233f) * 43758.5453f
+                                return v - kotlin.math.floor(v)
+                            }
+                            val flash = (1f - abs(zv * 2f - 1f)).coerceIn(0f, 1f) * (if (step % 2 == 0) 1f else 0.65f)
+                            val bolt = Path().apply {
+                                for (k in 0..6) {
+                                    val px = x + (noise(k) - 0.5f) * size.height * 0.9f
+                                    val py = size.height * k / 6f
+                                    if (k == 0) moveTo(px, py) else lineTo(px, py)
+                                }
+                            }
+                            drawPath(bolt, BootBlue.copy(alpha = 0.45f * flash), style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
+                            drawPath(bolt, Color.White.copy(alpha = flash), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
+                        }
+                    },
                 color = Color.White,
                 style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 9.sp)
             )
