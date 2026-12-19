@@ -110,6 +110,17 @@ object NuvioResolver {
         return Addons.resolutionOf(text).takeIf { it > 0 } ?: Regex("^\\s*(\\d{3,4})\\s*$").find(o.optString("quality"))?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 144..4320 } ?: 0
     }
 
+    private val SizeInText = Regex("""(\d+(?:\.\d+)?)\s?(GB|MB|GiB|MiB)""", RegexOption.IGNORE_CASE)
+
+    private fun bytesText(b: Long) = if (b >= 1_073_741_824L) "%.1f GB".format(b / 1_073_741_824.0) else "${b / 1_048_576} MB"
+
+    private fun sizeText(o: JSONObject): String? = when (val v = o.opt("size")) {
+        is Number -> v.toLong().takeIf { it > 1_000_000L }?.let { bytesText(it) }
+        is String -> SizeInText.find(v)?.let { "${it.groupValues[1]} ${it.groupValues[2].uppercase().replace("IB", "B")}" }
+            ?: v.trim().toLongOrNull()?.takeIf { it > 1_000_000L }?.let { bytesText(it) }
+        else -> null
+    }
+
     private fun toStream(inst: NuvioInstalled, o: JSONObject): Stream? {
         val url = o.optString("url").trim().takeIf { it.isNotBlank() && it != "null" } ?: return null
         val headers = o.optJSONObject("headers")?.let { h -> h.keys().asSequence().associateWith { k -> h.optString(k) } }.orEmpty()
@@ -123,7 +134,9 @@ object NuvioResolver {
         }.orEmpty().distinctBy { it.url }
         val quality = qualityOf(o)
         val name = o.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: inst.name
-        val size = o.optLong("size").takeIf { it > 0 }?.let { "%.1f GB".format(it / 1_073_741_824.0).takeIf { _ -> it >= 1_073_741_824L } ?: "${it / 1_048_576} MB" }
+        val ownTitle = o.optString("title")
+        // A plugin may give the size as bytes, as text like "2.7 GB", or only inside its title. Show it once.
+        val size = sizeText(o)?.takeIf { !SizeInText.containsMatchIn(ownTitle) }
         val title = listOfNotNull(
             o.optString("title").takeIf { it.isNotBlank() && it != "null" },
             quality.takeIf { it > 0 }?.let { "${it}p" }.takeIf { o.optString("title").contains("${quality}p").not() }, size
