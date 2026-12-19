@@ -2,7 +2,7 @@
 
 <img src="assets/icon.png" alt="Reikai icon" width="128" height="128">
 
-# Reikai
+# KIRIN 
 
 **Free streaming for movies, series, anime,  manga, and live channels in one Material 3 Expressive app for Android phones, tablets and Android TV.**
 
@@ -25,11 +25,11 @@
 
 ---
 
-## What is Reikai?
+## What is Kirin?
 
-Reikai is a free, ad-free streaming app for Android. Browse movies, series, anime and manga channels, press **Play**, and Reikai finds a working stream for you from the sources you add.
+Kirin is a free, ad-free streaming app for Android. Browse movies, series, anime and manga channels, press **Play**, and Reikai finds a working stream for you from the sources you add.
 
-Reikai **does not host, store or upload any media**. It is a player and a catalog browser. Streams come from the addons and CloudStream repositories that you install yourself.
+Kirin **does not host, store or upload any media**. It is a player and a catalog browser. Streams come from the addons and CloudStream repositories that you install yourself.
 
 ## Features
 
@@ -74,106 +74,30 @@ Reikai **does not host, store or upload any media**. It is a player and a catalo
 - Videos open straight into full screen on TV.
 
 **Layout**
-- On the first start Reikai asks whether to use the **Mobile** or **TV** layout, with the detected one already marked.
+- On the first start Kirin asks whether to use the **Mobile** or **TV** layout, with the detected one already marked.
 - **Auto** detects TVs from the system TV mode, Android TV features, a launch from the TV home screen or the absence of a touchscreen.
 - Change it any time in **Settings → Layout** or **Settings → Appearance → Layout**. The switch applies instantly.
 
 **Updates**
-- Reikai checks GitHub for new releases and shows an update popup with the release notes and one-tap download and install. You can turn this off in **Settings → About Reikai**.
+- Kirin checks GitHub for new releases and shows an update popup with the release notes and one-tap download and install. You can turn this off in **Settings → About Kirin**.
 
----
-
-## What's new in v0.1.7
-
-### More subtitle customization
-- **Text**: italic or upright, left / centre / right alignment, wrap width, text opacity, letter and line spacing.
-- **Edge style**: quick presets for none, outline, shadow, raised or outline + shadow, with separate outline and shadow controls (thickness, opacity, offset, softness, colour).
-- **Background**: one box or one per line, with opacity, colour and corner rounding.
-- **Position**: bottom, middle or top presets, height from the bottom and a sideways shift.
-- Font choices include built-in fonts and your own imported TTF / OTF, with a live preview.
-
-### Improved UI
-- **One icon family**: every icon in the app now comes from [Tabler Icons](https://tabler.io/icons), including the navigation bar, settings, GitHub / Reddit links and notifications.
-- **Player**: the previous and next episode buttons use the Tabler skip icons instead of the old hand-drawn ones.
-- Consistent stroke weight and filled / outline states across screens.
-- **Director on the details page**: the director's name (or the creator for series) sits just under the Download button and opens their page.
-- **Cast and crew pages**: tap a cast member to see their photo, biography and every movie and series they appear in, plus what they directed.
-- **Anime characters and voice actors**: anime details list the characters with their voice actors (Japanese or English). Tap a character to open the voice actor's page with every anime and role they voiced.
-
-### Bug fixes and polish
-- Fixed icons that looked slightly different from screen to screen.
-- General stability fixes and polish across the player and settings.
-- Version bumped to 0.1.7 (version code 8).
-
-## v0.1.6
-
-### New Manga section in Settings
-- **Manga sources**: browse, pin and configure every installed source.
-- **Manga extensions**: add repositories, then install, update or uninstall extensions.
-- **Manga settings**: reader, library, categories, updates, downloads and backup.
-- The **Manga** tab now focuses on reading: Library, Updates, History, Downloads and search.
-
-### Improved player UI
-- Player panels slide in from the side, with an optional side panel for episodes.
-- Choose which player buttons to show, and whether they have labels.
-- More subtitle options: font, colour, outline, background opacity and position.
-- The original language is marked **(Original)** in the audio list.
-- **Skip intro / recap / outro** buttons for anime and series, when timing data is available.
-- Compact **Episodes** button and haptic feedback on player controls.
-
-### Bug fixes and polish
-- Fixed manga sources failing with `CloudflareInterceptor must be present in default client`.
-- Cloudflare checks for sources are attempted in the background. If one needs a tap, use **Open in WebView**, then **Retry**.
-- Added the app version information that some manga extensions require.
-- Repositories, addons, sources and installed manga extensions now show a chevron so it's clear they open.
-- Removed unused imports and disabled code.
-- Version bumped to 0.1.6 (version code 8).
-
-## v0.1.5
-
-- **Update installer**: the downloaded update can now be installed even when the device has no app-specific external storage.
-- **Network identity**: Reikai now sends its real version in the `User-Agent` of API requests instead of a hard-coded one.
-- Version bumped to 0.1.5 (version code 7).
-
-## v0.1.4
-
-- **Android TV support**: TV home screen banner, side-menu navigation, D-pad focus everywhere and remote controls in the player.
-- **Mobile / TV layout picker** on first start, with auto-detection, plus a Layout setting to switch at any time.
-- **Watch page and mini player**: watch with details and episodes below the video, or shrink it to a draggable mini player while you browse. The mini player has an expand button on TV.
-- **Airing details**: next-episode air date and time on anime seasons, a weekly airing schedule and new-episode notifications.
-- TV fixes: trailers and the video surface no longer trap the remote, hidden screens can't take focus, and picture-in-picture is skipped on TVs that don't support it.
-
-## v0.1.3
-
-- Choose the audio language before playing; anime offers Subbed or Dubbed.
-- Playback position is kept when the app moves to another stream.
-- Dragging the seek bar on a stream that can't seek now tries another source instead of restarting.
 
 ---
 
 ## Add a CloudStream repository
 
-Reikai can use CloudStream plugins for extra sources. Only add repositories that have the right to provide their content.
+Kirin can use CloudStream plugins for extra sources. Only add repositories that have the right to provide their content.
 
-1. In Reikai open **Profile → Settings → Sources**.
+1. In Kirin open **Profile → Settings → Sources**.
 2. Under **CloudStream**, paste the repository link and tap **Add**.
 3. Open the repository and tap **Install** on the plugins you want.
 
 You can also add Stremio or Nuvio addons from the same Sources page.
 
-> Repositories and plugins are made by third parties. Reikai is not affiliated with them and is not responsible for their content.
+> Repositories and plugins are made by third parties. Kirin is not affiliated with them and is not responsible for their content.
 
 ---
 
-## Install
-
-1. Open the [latest release](https://github.com/raman-codes-6368/Reikai/releases/latest).
-2. Download the `.apk` file.
-3. Open it on your phone and allow installing from your browser or file manager if Android asks.
-
-**On Android TV:** sideload the same `.apk` with a file manager or an app like *Downloader*, then open Reikai from the TV home screen and pick **TV** when asked.
-
-Requires Android 8.0 (API 26) or newer.
 
 ## Build from source
 
@@ -197,15 +121,15 @@ Redirect URLs: `coverflix://anilist` and `coverflix://mal`. Without these IDs th
 
 ## Developer
 
-Made by **Raman Singh**. GitHub: [raman-codes-6368](https://github.com/raman-codes-6368). Support and a UPI QR code are in **Settings → About developer**.
+Made by **Abin**.
 
 ## Disclaimer
 
-Reikai does not host any media and does not provide streams. You are responsible for what you watch and for following the laws in your country. This product uses the TMDB API but is not endorsed or certified by TMDB.
+Kirin does not host any media and does not provide streams. You are responsible for what you watch and for following the laws in your country. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Licence
 
-Reikai bundles the CloudStream library, which is licensed under GPL-3.0. Distributed builds must comply with GPL-3.0.
+Kirin bundles the CloudStream library, which is licensed under GPL-3.0. Distributed builds must comply with GPL-3.0.
 
 ## Manga credits
 
