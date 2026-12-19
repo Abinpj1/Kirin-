@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,7 @@ import com.raman.coverflix.data.Extras
 import com.raman.coverflix.data.Kind
 import com.raman.coverflix.data.Stream
 import com.raman.coverflix.data.StreamLang
+import com.raman.coverflix.data.StreamSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.raman.coverflix.data.SubtitleTrack
@@ -402,8 +404,13 @@ private fun StreamCard(st: Stream, best: Boolean, current: Boolean, onClick: () 
         st.name.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
             .ifBlank { st.title.lines().firstOrNull()?.trim().orEmpty() }.ifBlank { st.addon }
     }
-    val facts = remember(st) {
-        (listOf(st.addon) + metaOf(st).take(3) + listOfNotNull(
+    // Many sources say nothing about the size. For a plain file link, ask the server (one byte) and show what it answers.
+    val hasSize = remember(st) { SizeRx.containsMatchIn("${st.name}\n${st.title}") }
+    val probed by produceState<String?>(StreamSize.cached(st.url), st.url) {
+        if (!hasSize && value == null) value = StreamSize.of(st)
+    }
+    val facts = remember(st, probed) {
+        (listOf(st.addon) + listOfNotNull(probed) + metaOf(st).take(3) + listOfNotNull(
             if (st.torrent) "Torrent" else null, if (st.external) "Browser" else null
         )).joinToString(" · ")
     }
