@@ -624,9 +624,25 @@ private fun ExoPlayback(
             }
 
             override fun onPlayerError(e: PlaybackException) {
+                // A link without ".m3u8" in it can still be an HLS playlist (or a DASH manifest): the file type was guessed
+                // wrong, so the player cannot read it as a plain video. Name the other types and try again before giving up.
+                val cur = exo.currentMediaItem
+                val containerError = e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                    e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                val nextType = if (!containerError || cur == null) null else when (cur.localConfiguration?.mimeType) {
+                    MimeTypes.APPLICATION_M3U8 -> MimeTypes.APPLICATION_MPD
+                    MimeTypes.APPLICATION_MPD -> null
+                    else -> MimeTypes.APPLICATION_M3U8
+                }
                 when {
                     // A live window moved on while we were behind: just rejoin it.
                     e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> { exo.seekToDefaultPosition(); exo.prepare() }
+                    cur != null && nextType != null -> {
+                        val resume = if (ctx != null) maxOf(data.savedPosition(ctx), startAt) else startAt
+                        exo.setMediaItem(cur.buildUpon().setMimeType(nextType).build(), resume)
+                        exo.prepare()
+                        exo.playWhenReady = true
+                    }
                     // A dropped connection / timeout deserves one more go on the same stream, resuming where it broke.
                     retried[0] < 1 && isTransient(e) -> { retried[0]++; exo.prepare(); exo.playWhenReady = true }
                     else -> {
