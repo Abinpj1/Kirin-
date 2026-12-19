@@ -30,7 +30,7 @@ class Prefs(ctx: Context) {
     val appCtx: Context = ctx.applicationContext
     private val sp = ctx.getSharedPreferences("coverflix", Context.MODE_PRIVATE)
 
-    val tmdbKey: String get() = TMDB_KEY
+    val tmdbKey: String get() { Extras.init(appCtx); return Extras.activeTmdbKey() }
 
     /** Pressing Play finds, checks and starts the best stream by itself instead of opening the list. */
     var autoResolve: Boolean

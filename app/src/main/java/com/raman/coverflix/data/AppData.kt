@@ -86,7 +86,8 @@ private class RowSpec(
 
 /** Single source of truth for the UI, so tabs keep their data while you move around. */
 class AppData(private val prefs: Prefs) {
-    val tmdbKey: String = prefs.tmdbKey
+    /** Read each time, so switching to or from your own TMDB key applies straight away. */
+    val tmdbKey: String get() = prefs.tmdbKey
 
     val profiles = mutableStateListOf<UserProfile>().also { it.addAll(prefs.readProfiles()) }
     var activeProfileId by mutableIntStateOf(prefs.activeProfile)

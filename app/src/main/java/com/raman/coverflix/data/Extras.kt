@@ -14,6 +14,8 @@ object Extras {
     private lateinit var link: MutableState<String>
     private lateinit var lastManga: MutableState<Long>
     private lateinit var skipLang: MutableState<Boolean>
+    private lateinit var ownKey: MutableState<String>
+    private lateinit var useOwn: MutableState<Boolean>
 
     /** Safe to call many times. Must run before the first read. */
     fun init(c: Context) {
@@ -23,12 +25,27 @@ object Extras {
         link = mutableStateOf(sp.getString("m3uUrl", "") ?: "")
         lastManga = mutableStateOf(sp.getLong("lastMangaSource", 0L))
         skipLang = mutableStateOf(sp.getBoolean("skipLanguagePrompt", false))
+        ownKey = mutableStateOf(sp.getString("tmdbOwnKey", "") ?: "")
+        useOwn = mutableStateOf(sp.getBoolean("tmdbUseOwn", false))
     }
 
     /** True = skip the profile picker when the app opens. */
     var hidePicker: Boolean
         get() = hide.value
         set(v) { hide.value = v; sp.edit().putBoolean("hidePicker", v).apply() }
+
+    /** The user's own TMDB v3 key (empty = none saved). The built-in key is never touched. */
+    var ownTmdbKey: String
+        get() = ownKey.value
+        set(v) { ownKey.value = v; sp.edit().putString("tmdbOwnKey", v).apply() }
+
+    /** True = the own key is used instead of the built-in one. Turn it off to go back to the built-in key. */
+    var useOwnTmdb: Boolean
+        get() = useOwn.value
+        set(v) { useOwn.value = v; sp.edit().putBoolean("tmdbUseOwn", v).apply() }
+
+    /** The key everything uses right now: the own key when it is switched on and saved, else the built-in one. */
+    fun activeTmdbKey(): String = if (useOwn.value && ownKey.value.isNotBlank()) ownKey.value else TMDB_KEY
 
     /** True = pressing play does not ask for an audio language first ("Any language" is used). */
     var skipLanguagePrompt: Boolean
