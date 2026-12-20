@@ -1134,10 +1134,16 @@ private fun ExoPlayback(
             val h = hud
             if (h != null) HudPill(h)
         }
+        // Holding for 2×: only a tiny "2×" in the bottom-left corner, so nothing covers the picture.
         AnimatedVisibility(
-            visible = boost, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp),
-            enter = PlayerMotion.popIn(0.8f) + slideInVertically { -it }, exit = PlayerMotion.popOut()
-        ) { HudPill(Hud(Ti.PlayerForward, "2× speed")) }
+            visible = boost, modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 20.dp),
+            enter = fadeIn(tween(120)), exit = fadeOut(tween(200))
+        ) {
+            Text(
+                "2×", Modifier.background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                color = Color.White.copy(alpha = 0.9f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall
+            )
+        }
 
         // Buffering spinner while the controls are hidden (with controls up it replaces the play icon).
         AnimatedVisibility(
