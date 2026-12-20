@@ -17,6 +17,10 @@ object Extras {
     private lateinit var ownKey: MutableState<String>
     private lateinit var useOwn: MutableState<Boolean>
     private lateinit var favs: MutableState<Set<String>>
+    private lateinit var xServer: MutableState<String>
+    private lateinit var xUser: MutableState<String>
+    private lateinit var xPass: MutableState<String>
+    private lateinit var source: MutableState<String>
     private lateinit var recents: MutableState<List<String>>
 
     /** Safe to call many times. Must run before the first read. */
@@ -29,6 +33,10 @@ object Extras {
         skipLang = mutableStateOf(sp.getBoolean("skipLanguagePrompt", false))
         ownKey = mutableStateOf(sp.getString("tmdbOwnKey", "") ?: "")
         useOwn = mutableStateOf(sp.getBoolean("tmdbUseOwn", false))
+        xServer = mutableStateOf(sp.getString("xtreamServer", "") ?: "")
+        xUser = mutableStateOf(sp.getString("xtreamUser", "") ?: "")
+        xPass = mutableStateOf(sp.getString("xtreamPass", "") ?: "")
+        source = mutableStateOf(sp.getString("liveSource", "m3u") ?: "m3u")
         favs = mutableStateOf(sp.getStringSet("liveFavorites", emptySet())?.toSet() ?: emptySet())
         recents = mutableStateOf((sp.getString("liveRecents", "") ?: "").split('\n').filter { it.isNotBlank() })
     }
@@ -37,6 +45,23 @@ object Extras {
     var hidePicker: Boolean
         get() = hide.value
         set(v) { hide.value = v; sp.edit().putBoolean("hidePicker", v).apply() }
+
+    /** Which Live TV source is in use: "m3u" (a playlist link) or "xtream" (server, username, password). */
+    var liveSource: String
+        get() = source.value
+        set(v) { source.value = v; sp.edit().putString("liveSource", v).apply() }
+
+    var xtreamServer: String
+        get() = xServer.value
+        set(v) { xServer.value = v; sp.edit().putString("xtreamServer", v).apply() }
+
+    var xtreamUser: String
+        get() = xUser.value
+        set(v) { xUser.value = v; sp.edit().putString("xtreamUser", v).apply() }
+
+    var xtreamPass: String
+        get() = xPass.value
+        set(v) { xPass.value = v; sp.edit().putString("xtreamPass", v).apply() }
 
     /** Live TV channels the user starred (by name and group). */
     val liveFavorites: Set<String> get() = favs.value
