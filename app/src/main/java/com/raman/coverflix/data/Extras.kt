@@ -16,6 +16,8 @@ object Extras {
     private lateinit var skipLang: MutableState<Boolean>
     private lateinit var ownKey: MutableState<String>
     private lateinit var useOwn: MutableState<Boolean>
+    private lateinit var favs: MutableState<Set<String>>
+    private lateinit var recents: MutableState<List<String>>
 
     /** Safe to call many times. Must run before the first read. */
     fun init(c: Context) {
@@ -27,12 +29,33 @@ object Extras {
         skipLang = mutableStateOf(sp.getBoolean("skipLanguagePrompt", false))
         ownKey = mutableStateOf(sp.getString("tmdbOwnKey", "") ?: "")
         useOwn = mutableStateOf(sp.getBoolean("tmdbUseOwn", false))
+        favs = mutableStateOf(sp.getStringSet("liveFavorites", emptySet())?.toSet() ?: emptySet())
+        recents = mutableStateOf((sp.getString("liveRecents", "") ?: "").split('\n').filter { it.isNotBlank() })
     }
 
     /** True = skip the profile picker when the app opens. */
     var hidePicker: Boolean
         get() = hide.value
         set(v) { hide.value = v; sp.edit().putBoolean("hidePicker", v).apply() }
+
+    /** Live TV channels the user starred (by name and group). */
+    val liveFavorites: Set<String> get() = favs.value
+
+    fun toggleLiveFavorite(key: String) {
+        val now = favs.value.toMutableSet()
+        if (!now.add(key)) now.remove(key)
+        favs.value = now
+        sp.edit().putStringSet("liveFavorites", HashSet(now)).apply()
+    }
+
+    /** The last Live TV channels played, newest first. */
+    val liveRecents: List<String> get() = recents.value
+
+    fun addLiveRecent(key: String) {
+        val now = (listOf(key) + recents.value.filter { it != key }).take(30)
+        recents.value = now
+        sp.edit().putString("liveRecents", now.joinToString("\n")).apply()
+    }
 
     /** The user's own TMDB v3 key (empty = none saved). The built-in key is never touched. */
     var ownTmdbKey: String
