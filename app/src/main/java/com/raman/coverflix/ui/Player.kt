@@ -1088,10 +1088,22 @@ private fun ExoPlayback(
                     }
                 }
         ) else if (mode == WatchMode.INLINE) {
-            // Watch page: tap = controls, double-tap = ±10 s / play. Vertical drags belong to the page (minimise / full screen).
+            // Watch page: tap = controls, double-tap = ±10 s / play, hold = 2×. Vertical drags belong to the page (minimise / full screen).
             Box(
                 Modifier.fillMaxSize().pointerInput(live) {
-                    detectTapGestures(onTap = { o -> handleTap(o.x, size.width.toFloat(), true) })
+                    detectTapGestures(
+                        // Declared so that lifting the finger after holding for 2× is not read as a tap.
+                        onLongPress = { },
+                        onPress = {
+                            if (PlayerPrefs.holdSpeed) {
+                                val j = scope.launch { delay(450); boost = true; exo.setPlaybackSpeed(2f) }
+                                tryAwaitRelease()
+                                j.cancel()
+                                if (boost) { boost = false; exo.setPlaybackSpeed(speed) }
+                            }
+                        },
+                        onTap = { o -> handleTap(o.x, size.width.toFloat(), true) }
+                    )
                 }
             )
         }
