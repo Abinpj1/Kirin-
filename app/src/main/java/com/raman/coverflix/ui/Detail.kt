@@ -606,14 +606,24 @@ fun DetailScreen(
                     }
                     var compact by remember { mutableStateOf(compactEpisodes(ctx)) }
                     FlixChip(if (compact) "List view" else "Compact view", compact, { compact = !compact; saveCompactEpisodes(ctx, compact) }, Modifier.padding(top = 10.dp))
-                    if (compact) EpisodeGrid(episodes.map { it.number }) { n ->
+                    // Some series put hundreds or even thousands of episodes in one season (Doraemon has well over a thousand).
+                    // Drawing them all at once froze the app, so a long season is shown 50 episodes at a time.
+                    val pageSize = 50
+                    var epPage by remember(season, episodes.size) { mutableStateOf(0) }
+                    if (episodes.size > pageSize) LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items((episodes.size + pageSize - 1) / pageSize) { pg ->
+                            FlixChip("${pg * pageSize + 1}\u2013${minOf((pg + 1) * pageSize, episodes.size)}", pg == epPage, { epPage = pg })
+                        }
+                    }
+                    val shownEpisodes = if (episodes.size > pageSize) episodes.drop(epPage * pageSize).take(pageSize) else episodes
+                    if (compact) EpisodeGrid(shownEpisodes.map { it.number }) { n ->
                         val e = episodes.firstOrNull { it.number == n } ?: return@EpisodeGrid
                         if (if (isAnime) !canAnimeStream else !canStream) noSources = true
                         else if (e.videoId.isBlank()) Toast.makeText(ctx, "No IMDb id for this series", Toast.LENGTH_SHORT).show()
                         else streamReq = StreamReq(streamType, e.videoId, "${t.name} · S${e.season}E${e.number}", listEpisode(e))
                     }
                     else Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        episodes.forEach { e ->
+                        shownEpisodes.forEach { e ->
                             SeriesEpisodeRow(e, t.backdrop ?: t.poster) {
                                 if (if (isAnime) !canAnimeStream else !canStream) noSources = true
                                 else if (e.videoId.isBlank()) Toast.makeText(ctx, "No IMDb id for this series", Toast.LENGTH_SHORT).show()
