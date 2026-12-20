@@ -332,8 +332,8 @@ private fun SettingsPage(data: AppData, onAppearance: () -> Unit, onBack: (() ->
             SettingsGroup(
                 "About",
                 listOf(
-                    SettingItem(Ti.Share, "Report a bug", "Send us what went wrong, with device details", chevron = false) {
-                        sendBugReport(ctx)
+                    SettingItem(Ti.Share, "Report a bug", "Opens the bug page on GitHub", chevron = false) {
+                        openUrl(ctx, "https://github.com/Abinpj1/Kirin-/pulls")
                     },
                     SettingItem(Ti.InfoCircle, "About KIRIN", "Version, updates and feedback") { onPage("about") }
                 ),
@@ -1678,13 +1678,13 @@ private fun AboutPage(onBack: () -> Unit) {
                 "Community",
                 listOf(
                     SettingItem(
-                        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_reddit),
-                        "Join our subreddit", "Official community on Reddit · r/ReikaiApp"
-                    ) { /* switched off for now */ },
+                        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_telegram),
+                        "Join our Telegram", "Official KIRIN community · t.me/kirin_chat_T"
+                    ) { openUrl(ctx, "https://t.me/kirin_chat_T") },
                     SettingItem(
                         androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.raman.coverflix.R.drawable.ic_github),
                         "KIRIN on GitHub", "Source code, releases and issues"
-                    ) { /* switched off for now */ }
+                    ) { openUrl(ctx, "https://github.com/Abinpj1/Kirin-") }
                 ),
                 top = 12.dp, horizontal = 0.dp
             )
@@ -2071,20 +2071,6 @@ fun WhoIsWatching(data: AppData, onDone: () -> Unit) {
 }
 
 /** Emails/shares a bug report prefilled with app and device details (no account or server involved). */
-private fun sendBugReport(ctx: android.content.Context) {
-    val v = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
-    val body = "What happened:\n\n\nWhat I expected:\n\n\n---\nCoverFlix $v\n" +
-            "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n" +
-            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
-    val i = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "KIRIN bug report ($v)")
-        putExtra(Intent.EXTRA_TEXT, body)
-    }
-    runCatching { ctx.startActivity(Intent.createChooser(i, "Send bug report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { Toast.makeText(ctx, "No app available to send the report", Toast.LENGTH_SHORT).show() }
-}
-
 @Composable
 private fun SecurityPage(data: AppData, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
